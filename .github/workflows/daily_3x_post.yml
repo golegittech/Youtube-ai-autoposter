@@ -1,0 +1,105 @@
+name: GolegitTech 3x Daily IG + YouTube Automation
+
+on:
+  schedule:
+    # 09:00 WAT (08:00 UTC) -> AI & Data Radar (Opportunities)
+    - cron: "0 8 * * *"
+    # 15:00 WAT (14:00 UTC) -> 2-Year AI & Data Academy (Teaching Plan)
+    - cron: "0 14 * * *"
+    # 21:00 WAT (20:00 UTC) -> Trendy AI (Daily Episode)
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+    inputs:
+      show:
+        description: "Show to generate and publish"
+        required: true
+        default: "trendy_ai"
+        type: choice
+        options:
+          - opportunities
+          - academy
+          - trendy_ai
+      dry_run:
+        description: "Render video only without uploading"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  publish_episode:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install ffmpeg & Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          pip install -r golegittech_automation/requirements.txt
+
+      - name: Determine show for this run
+        id: pick_show
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "show=${{ github.event.inputs.show }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 8 * * *" ]; then
+            echo "show=opportunities" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 14 * * *" ]; then
+            echo "show=academy" >> "$GITHUB_OUTPUT"
+          else
+            echo "show=trendy_ai" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate episode script & config
+        id: gen
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          cd golegittech_automation
+          python3 generate_episode.py --show "${{ steps.pick_show.outputs.show }}" > episode_out.json
+          cat episode_out.json
+          META_JSON=$(python3 -c "import json; d=json.load(open('episode_out.json')); print(d['reel_config'].replace('.json', '.meta.json'))")
+          REEL_JSON=$(python3 -c "import json; d=json.load(open('episode_out.json')); print(d['reel_config'])")
+          echo "meta_json=$META_JSON" >> "$GITHUB_OUTPUT"
+          echo "reel_json=$REEL_JSON" >> "$GITHUB_OUTPUT"
+
+      - name: Render 1080x1920 MP4 with studio audio
+        run: |
+          python3 golegittech_automation/build_reel.py "${{ steps.gen.outputs.reel_json }}"
+
+      - name: Upload to YouTube Shorts
+        if: ${{ inputs.dry_run != true && secrets.YOUTUBE_REFRESH_TOKEN != '' }}
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YOUTUBE_PRIVACY_STATUS: ${{ vars.YOUTUBE_PRIVACY_STATUS || 'public' }}
+        run: |
+          python3 golegittech_automation/upload_youtube.py "${{ steps.gen.outputs.meta_json }}"
+
+      - name: Upload to Instagram Reels
+        if: ${{ inputs.dry_run != true && secrets.IG_ACCESS_TOKEN != '' }}
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 golegittech_automation/upload_instagram.py "${{ steps.gen.outputs.meta_json }}"
+
+      - name: Save updated episode counter (state.json)
+        if: ${{ inputs.dry_run != true }}
+        run: |
+          git config user.name "GolegitTech Bot"
+          git config user.email "bot@golegittech.local"
+          git add golegittech_automation/state.json
+          git commit -m "chore: advance ${{ steps.pick_show.outputs.show }} episode counter" || exit 0
+          git push

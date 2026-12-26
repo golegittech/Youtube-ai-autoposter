@@ -1,0 +1,52 @@
+{
+  "timezone": "Africa/Lagos",
+  "shows": {
+    "opportunities": {
+      "name": "AI & Data Radar",
+      "brand_pill": "AI & Data Radar  •  Opportunities",
+      "schedule_utc": "0 8 * * *",
+      "schedule_local": "09:00 WAT",
+      "hashtags": "#AIJobs #DataScienceJobs #TechScholarships #AIOpportunities #Fellowships #GolegitTech"
+    },
+    "academy": {
+      "name": "2-Year AI & Data Academy",
+      "brand_pill": "2-Year AI & Data Academy",
+      "schedule_utc": "0 14 * * *",
+      "schedule_local": "15:00 WAT",
+      "hashtags": "#LearnAI #DataScienceRoadmap #PythonForAI #MachineLearning #TechEducation #GolegitTech",
+      "roadmap_months": [
+        "Month 1: Python Foundations, Variables, Loops, Functions & Clean Code",
+        "Month 2: Data Structures, Git/GitHub & Problem Solving for Data",
+        "Month 3: Math for AI — Linear Algebra, Vectors & Matrices Intuitively",
+        "Month 4: Probability, Statistics & Hypothesis Testing for Data Science",
+        "Month 5: NumPy & Pandas — Cleaning, Transforming & Analyzing Real Datasets",
+        "Month 6: Data Visualization & Storytelling (Matplotlib, Seaborn, Dashboards)",
+        "Month 7: SQL & Databases — Queries, Joins, Window Functions & Warehouses",
+        "Month 8: Exploratory Data Analysis (EDA) & Feature Engineering",
+        "Month 9: Supervised Machine Learning — Regression, Trees & Evaluation",
+        "Month 10: Classification, Ensembles (XGBoost/LightGBM) & Imbalanced Data",
+        "Month 11: Unsupervised Learning — Clustering, PCA & Anomaly Detection",
+        "Month 12: Year 1 Capstone — End-to-End ML Pipeline & Portfolio Project",
+        "Month 13: Deep Learning Foundations — Neural Networks, Backprop & PyTorch",
+        "Month 14: Computer Vision — CNNs, Transfer Learning & Image Workflows",
+        "Month 15: Sequence Models & Transformers — Attention Mechanism Explained",
+        "Month 16: Large Language Models (LLMs) — Tokenization, Prompting & Evals",
+        "Month 17: Retrieval-Augmented Generation (RAG) & Vector Databases",
+        "Month 18: Fine-Tuning Open-Weight Models (LoRA / QLoRA) & Quantization",
+        "Month 19: AI Agents — Tool Calling, Memory, Planning Loops & Guardrails",
+        "Month 20: Multimodal AI — Vision, Audio, Speech & Real-Time Streaming",
+        "Month 21: MLOps & LLMOps — FastAPI, Docker, CI/CD & Model Monitoring",
+        "Month 22: Cloud Deployment, Latency Optimization & Cost Control",
+        "Month 23: AI Safety, Privacy, Security & Responsible Systems",
+        "Month 24: Year 2 Capstone — Production AI Agent System & Career Launch"
+      ]
+    },
+    "trendy_ai": {
+      "name": "Trendy AI",
+      "brand_pill": "Trendy AI  •  Daily Episode",
+      "schedule_utc": "0 20 * * *",
+      "schedule_local": "21:00 WAT",
+      "hashtags": "#TrendyAI #AINews #ArtificialIntelligence #FutureOfTech #AITools #GolegitTech"
+    }
+  }
+}

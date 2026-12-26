@@ -1,0 +1,31 @@
+{
+  "output_name": "reel_01_how_ai_thinks",
+  "brand": "GolegitTech  •  AI & Tech",
+  "rate": 185,
+  "scenes": [
+    {
+      "image": "assets/reel_01/scene_01.jpg",
+      "audio": "assets/reel_01/audio/scene_01.aiff",
+      "narration": "AI doesn't actually understand what you're saying. Here is what it is really doing.",
+      "caption": "AI doesn't actually understand you. Here's what it's really doing."
+    },
+    {
+      "image": "assets/reel_01/scene_02.jpg",
+      "audio": "assets/reel_01/audio/scene_02.aiff",
+      "narration": "Every word you type gets chopped into tiny pieces called tokens.",
+      "caption": "Step 1: Your words are split into tiny pieces called TOKENS."
+    },
+    {
+      "image": "assets/reel_01/scene_03.jpg",
+      "audio": "assets/reel_01/audio/scene_03.aiff",
+      "narration": "The model turns those tokens into numbers and predicts the most likely next token, one piece at a time.",
+      "caption": "Step 2: It turns tokens into numbers & predicts the NEXT token."
+    },
+    {
+      "image": "assets/reel_01/scene_04.jpg",
+      "audio": "assets/reel_01/audio/scene_04.aiff",
+      "narration": "It feels like reasoning because it learned patterns from billions of examples. Follow Go Legit Tech for daily AI breakdowns.",
+      "caption": "Follow GolegitTech for daily AI & tech breakdowns!"
+    }
+  ]
+}

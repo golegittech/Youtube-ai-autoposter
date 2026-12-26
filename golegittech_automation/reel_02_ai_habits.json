@@ -1,0 +1,44 @@
+{
+  "output_name": "reel_02_ai_habits",
+  "brand": "GolegitTech  •  AI & Tech",
+  "tts_engine": "edge",
+  "voice": "en-US-GuyNeural",
+  "edge_rate": "+4%",
+  "scenes": [
+    {
+      "image": "assets/reel_02/scene_01.jpg",
+      "narration": "Most people use AI like a search engine, and that is why they get generic, boring answers. Here are three habits that will save you five hours every week.",
+      "caption": "Stop using AI like Google. Try these 3 habits to save 5+ hours/week."
+    },
+    {
+      "image": "assets/reel_02/scene_02.jpg",
+      "narration": "Habit number one: always give AI a specific role and a strict format. Don't just ask it to write about marketing or coding.",
+      "caption": "Habit 1: Give AI a specific ROLE and a strict FORMAT."
+    },
+    {
+      "image": "assets/reel_02/scene_03.jpg",
+      "narration": "Instead, say: act as a senior tech educator, and explain this in three bullet points under fifty words. Watch the quality jump instantly.",
+      "caption": "\"Act as a senior tech educator. Give 3 bullets under 50 words.\""
+    },
+    {
+      "image": "assets/reel_02/scene_04.jpg",
+      "narration": "Habit number two: show, don't just tell. Paste one example of the exact tone or structure you want, and AI will match it ten times better than a long explanation.",
+      "caption": "Habit 2: Show, don't tell. Paste ONE great example to copy."
+    },
+    {
+      "image": "assets/reel_02/scene_05.jpg",
+      "narration": "Habit number three is the secret weapon: ask AI to critique its own answer. Reply with: find three flaws in this response and rewrite it to be sharper.",
+      "caption": "Habit 3: Ask AI to CRITIQUE its own answer & rewrite it."
+    },
+    {
+      "image": "assets/reel_02/scene_06.jpg",
+      "narration": "Role plus format, one strong example, and self-critique. That single workflow turns AI from a basic chatbot into a real assistant.",
+      "caption": "Role + Example + Self-Critique = 10x better AI results."
+    },
+    {
+      "image": "assets/reel_02/scene_07.jpg",
+      "narration": "Save this reel so you don't forget, comment which habit you are trying first, and follow Go Legit Tech for more practical AI lessons.",
+      "caption": "Save this & comment 1, 2, or 3! Follow GolegitTech for more."
+    }
+  ]
+}

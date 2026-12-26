@@ -1,0 +1,14 @@
+# Ignore local Python packages, rendered videos, and generated temp configs
+golegittech_automation/.pylibs/
+golegittech_automation/reels_queue/
+golegittech_automation/generated_episodes/
+golegittech_automation/episode_out.json
+__pycache__/
+*.pyc
+.DS_Store
+
+# Ignore unrelated coursework/lab files in workspace root
+*.pdf
+*.ipynb
+*.html
+*.zip

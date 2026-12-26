@@ -1,0 +1,70 @@
+{
+  "output_name": "reel_03_ai_agents_2min",
+  "brand": "GolegitTech  •  AI & Tech",
+  "tts_engine": "edge",
+  "voice": "en-US-BrianNeural",
+  "edge_rate": "+8%",
+  "ambient_bed": true,
+  "scenes": [
+    {
+      "image": "assets/reel_03/scene_01.jpg",
+      "narration": "Everyone is talking about AI agents right now, yet most people still confuse them with regular chatbots. In the next two minutes, you'll learn what an AI agent is and how it works.",
+      "caption": "AI Chatbots vs. AI Agents: What actually makes them different?"
+    },
+    {
+      "image": "assets/reel_03/scene_02.jpg",
+      "narration": "A normal chatbot waits for your prompt, replies with text, and stops. It cannot open a browser, check your files, or verify if its answer worked.",
+      "caption": "Normal Chatbots: You prompt -> It replies -> It stops and waits."
+    },
+    {
+      "image": "assets/reel_03/scene_03.jpg",
+      "narration": "An AI agent flips that. Instead of just generating text, it gets a goal and runs in a loop until the job is done, using four core building blocks.",
+      "caption": "An AI Agent is given a GOAL and works in a loop until done."
+    },
+    {
+      "image": "assets/reel_03/scene_04.jpg",
+      "narration": "First is the Brain: the large language model, like Gemini, Claude, or GPT. Its job is reasoning and breaking a big request into clear steps.",
+      "caption": "Part 1: The Brain (LLM) — Breaks big goals into logical steps."
+    },
+    {
+      "image": "assets/reel_03/scene_05.jpg",
+      "narration": "Second is Tools, which give the AI hands. An agent can connect to web search, a code terminal, spreadsheets, email, or a live browser.",
+      "caption": "Part 2: Tools — Gives AI hands (Search, Code, Files, Browser)."
+    },
+    {
+      "image": "assets/reel_03/scene_06.jpg",
+      "narration": "Third is Memory. Short-term memory tracks what the agent tried in the current task, while long-term memory remembers your rules and preferences.",
+      "caption": "Part 3: Memory — Tracks current progress & your preferences."
+    },
+    {
+      "image": "assets/reel_03/scene_07.jpg",
+      "narration": "Fourth is the Verification Loop. After every action, the agent checks the real output. If something fails, it reads the error, adjusts, and retries.",
+      "caption": "Part 4: Planning Loop — Checks results, catches errors & retries."
+    },
+    {
+      "image": "assets/reel_03/scene_08.jpg",
+      "narration": "Here is a real example. Ask a chatbot to research five competitors, and it guesses from old data. An agent searches live sites and builds a verified table.",
+      "caption": "Chatbot guesses from memory. Agent searches live & builds the table."
+    },
+    {
+      "image": "assets/reel_03/scene_09.jpg",
+      "narration": "That is why teams are moving from single prompts to agent workflows. You stop micromanaging every line, and instead supervise the final outcome.",
+      "caption": "The Shift: Stop micromanaging prompts -> Supervise outcomes."
+    },
+    {
+      "image": "assets/reel_03/scene_10.jpg",
+      "narration": "Because agents take real actions, reliable systems always add guardrails and human approval before sending emails, spending money, or deleting files.",
+      "caption": "Guardrails matter: Permissions & human approval for risky actions."
+    },
+    {
+      "image": "assets/reel_03/scene_11.jpg",
+      "narration": "Learning how to design goals, tools, and guardrails for AI agents is one of the highest-leverage tech skills you can build right now.",
+      "caption": "High-leverage skill: Designing Goals, Tools & Guardrails for AI."
+    },
+    {
+      "image": "assets/reel_03/scene_12.jpg",
+      "narration": "Save this video to revisit the four building blocks, comment what you'd automate first, and follow Go Legit Tech for daily AI breakdowns.",
+      "caption": "Save this! Comment what you'd automate first & follow GolegitTech."
+    }
+  ]
+}
