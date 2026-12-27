@@ -288,6 +288,7 @@ def build_reel(config_path: Path, output_path: Path | None = None) -> Path:
                 "-map", "0:v", "-map", "[aout]",
                 "-c:v", "copy",
                 "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
+                "-shortest",
                 "-movflags", "+faststart",
                 str(out),
             ])
