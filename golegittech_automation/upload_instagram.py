@@ -32,40 +32,49 @@ def upload_to_instagram(meta_path: Path) -> str:
         else "https://graph.facebook.com/v21.0"
     )
 
-    # 1. Initialize resumable IG Reels container (works on private repos, no public URL needed)
-    create_resp = requests.post(
-        f"{graph_base}/{ig_user_id}/media",
-        data={
-            "media_type": "REELS",
-            "upload_type": "resumable",
-            "caption": meta["description"][:2200],
-            "share_to_feed": "true",
-            "access_token": ig_token,
-        },
-        timeout=30,
-    )
-    if not create_resp.ok:
-        raise RuntimeError(f"Instagram container init failed ({create_resp.status_code}): {create_resp.text}")
-
-    init_data = create_resp.json()
-    creation_id = init_data["id"]
-    upload_uri = init_data.get("uri") or f"https://rupload.facebook.com/ig-api-upload/v21.0/{creation_id}"
-
-    # 2. Upload raw .mp4 bytes directly to Meta's rupload endpoint (exact Content-Length, no chunked encoding)
+    # 1 & 2. Initialize resumable container and upload .mp4 bytes (with retries for transient Meta rupload 400/5xx)
     video_bytes = video_path.read_bytes()
     file_size = len(video_bytes)
-    up_resp = requests.post(
-        upload_uri,
-        headers={
-            "Authorization": f"OAuth {ig_token}",
-            "offset": "0",
-            "file_size": str(file_size),
-        },
-        data=video_bytes,
-        timeout=180,
-    )
-    if not up_resp.ok:
-        raise RuntimeError(f"Instagram binary upload failed ({up_resp.status_code}): {up_resp.text}")
+    creation_id = None
+    last_err = None
+
+    for attempt in range(1, 4):
+        create_resp = requests.post(
+            f"{graph_base}/{ig_user_id}/media",
+            data={
+                "media_type": "REELS",
+                "upload_type": "resumable",
+                "caption": meta["description"][:2200],
+                "share_to_feed": "true",
+                "access_token": ig_token,
+            },
+            timeout=30,
+        )
+        if not create_resp.ok:
+            raise RuntimeError(f"Instagram container init failed ({create_resp.status_code}): {create_resp.text}")
+
+        init_data = create_resp.json()
+        creation_id = init_data["id"]
+        upload_uri = init_data.get("uri") or f"https://rupload.facebook.com/ig-api-upload/v21.0/{creation_id}"
+
+        up_resp = requests.post(
+            upload_uri,
+            headers={
+                "Authorization": f"OAuth {ig_token}",
+                "offset": "0",
+                "file_size": str(file_size),
+            },
+            data=video_bytes,
+            timeout=180,
+        )
+        if up_resp.ok:
+            break
+        last_err = f"Instagram binary upload failed ({up_resp.status_code}): {up_resp.text}"
+        print(f"Attempt {attempt}/3 failed: {last_err}")
+        if attempt < 3:
+            time.sleep(8)
+    else:
+        raise RuntimeError(last_err)
 
     # 3. Poll container processing status
     for _ in range(30):
