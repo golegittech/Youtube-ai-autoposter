@@ -72,11 +72,13 @@ def upload_to_instagram(meta_path: Path) -> str:
     gh_repo = os.environ["GITHUB_REPOSITORY"]
     gh_token = os.environ["GITHUB_TOKEN"]
 
+    graph_base = "https://graph.instagram.com/v21.0" if ig_token.startswith("IG") else GRAPH_BASE
+
     release_id, tag, video_url = create_temp_release_asset(video_path, gh_repo, gh_token)
     try:
         # 1. Create IG Reels container
         create_resp = requests.post(
-            f"{GRAPH_BASE}/{ig_user_id}/media",
+            f"{graph_base}/{ig_user_id}/media",
             data={
                 "media_type": "REELS",
                 "video_url": video_url,
@@ -92,7 +94,7 @@ def upload_to_instagram(meta_path: Path) -> str:
         # 2. Poll container processing status
         for _ in range(30):
             st_resp = requests.get(
-                f"{GRAPH_BASE}/{creation_id}",
+                f"{graph_base}/{creation_id}",
                 params={"fields": "status_code", "access_token": ig_token},
                 timeout=20,
             )
@@ -108,7 +110,7 @@ def upload_to_instagram(meta_path: Path) -> str:
 
         # 3. Publish Reel
         pub_resp = requests.post(
-            f"{GRAPH_BASE}/{ig_user_id}/media_publish",
+            f"{graph_base}/{ig_user_id}/media_publish",
             data={"creation_id": creation_id, "access_token": ig_token},
             timeout=30,
         )
