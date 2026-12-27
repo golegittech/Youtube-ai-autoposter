@@ -77,22 +77,30 @@ jobs:
           python3 golegittech_automation/build_reel.py "${{ steps.gen.outputs.reel_json }}"
 
       - name: Upload to YouTube Shorts
-        if: ${{ inputs.dry_run != true && secrets.YOUTUBE_REFRESH_TOKEN != '' }}
+        if: ${{ inputs.dry_run != true }}
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           YOUTUBE_PRIVACY_STATUS: ${{ vars.YOUTUBE_PRIVACY_STATUS || 'public' }}
         run: |
+          if [ -z "$YOUTUBE_REFRESH_TOKEN" ]; then
+            echo "Skipping YouTube upload: YOUTUBE_REFRESH_TOKEN secret is not set."
+            exit 0
+          fi
           python3 golegittech_automation/upload_youtube.py "${{ steps.gen.outputs.meta_json }}"
 
       - name: Upload to Instagram Reels
-        if: ${{ inputs.dry_run != true && secrets.IG_ACCESS_TOKEN != '' }}
+        if: ${{ inputs.dry_run != true }}
         env:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          if [ -z "$IG_ACCESS_TOKEN" ]; then
+            echo "Skipping Instagram upload: IG_ACCESS_TOKEN secret is not set."
+            exit 0
+          fi
           python3 golegittech_automation/upload_instagram.py "${{ steps.gen.outputs.meta_json }}"
 
       - name: Save updated episode counter (state.json)
