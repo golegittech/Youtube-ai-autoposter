@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the next daily episode config + caption for one of the 3 GolegitTech shows."""
+"""Generate novice-friendly ~2-minute daily episode configs for the 3 GolegitTech shows."""
 
 from __future__ import annotations
 
@@ -54,6 +54,72 @@ ASSET_POOLS = {
         "assets/reel_02/scene_01.jpg",
     ],
 }
+
+ACADEMY_LESSONS = [
+    {
+        "topic": "What Coding Really Is (Think of a Kitchen Recipe)",
+        "analogy": "Imagine teaching a friend how to make jollof rice, except your friend has zero common sense and only follows exact instructions. That's literally all computer programming is.",
+        "concept": "When you write Python code, you're just writing a step-by-step recipe. The computer reads line one, does it, then moves to line two—fast, and without getting tired.",
+        "example": "For example, if you write: print('Hello'), you're simply telling the computer: show the word Hello on the screen. Nothing mysterious, no advanced math needed yet.",
+        "practice": "Open Google Colab in your browser for free—no installation needed. Type print('My AI journey starts today') and press the play button.",
+    },
+    {
+        "topic": "Variables — Storing Data Like Labeled Boxes",
+        "analogy": "Think about moving into a new apartment. You don't throw your shoes, books, and chargers in one pile—you put them in boxes and write a label on each box.",
+        "concept": "In Python, a variable is just a labeled box in the computer's memory. You pick a clear name, put an equals sign, and store a number, a word, or a whole list inside.",
+        "example": "If you write age = 22, or goal = 'Data Analyst', the computer remembers those labels. Later, whenever you ask for goal, it hands you back 'Data Analyst'.",
+        "practice": "Open a blank notebook and create three variables: your name, your dream tech role, and your weekly study hours. Then print a sentence using all three.",
+    },
+    {
+        "topic": "If and Else — How Apps Make Decisions",
+        "analogy": "Every day, your brain runs simple rules: if it's raining, grab an umbrella; otherwise, leave it at home. Apps and AI tools make decisions the exact same way.",
+        "concept": "In coding, an if-else statement checks whether something is true or false. Depending on the answer, the program takes path A or path B.",
+        "example": "Think about your phone lock screen. If the PIN matches, unlock the phone. Else, show 'Wrong PIN, try again.' That single rule powers millions of apps.",
+        "practice": "Write a tiny 4-line script that checks a test score: if score is 50 or higher, print 'Passed', else print 'Keep practicing'.",
+    },
+    {
+        "topic": "Loops — Making Computers Do Boring Repetitive Work",
+        "analogy": "Imagine you have 500 customer emails to send. Doing them one by one takes all afternoon. A loop tells the computer: do this exact action 500 times while I grab coffee.",
+        "concept": "A 'for loop' goes through a list item by item and repeats the same clean step on each one, with zero typos and zero boredom.",
+        "example": "In data science, loops let you clean 10,000 messy rows of sales data, rename files, or check prices across websites in just two seconds.",
+        "practice": "Create a list of 5 AI topics you want to learn, and write a 2-line for-loop that prints 'Today I am learning:' before each topic.",
+    },
+    {
+        "topic": "Functions — Reusable Mini-Machines in Code",
+        "analogy": "Think of a blender. You don't rebuild the motor every morning—you just drop in fruit, press one button, and get a smoothie. A function is that button.",
+        "concept": "In Python, a function bundles a useful set of steps under one name. You write it once, and then reuse it anywhere with different inputs.",
+        "example": "For instance, you can build a function called calculate_discount(price) that takes any product price and returns the final price after 20 percent off.",
+        "practice": "Write one small function that takes a person's name and prints a friendly welcome message, then call it three times with different names.",
+    },
+    {
+        "topic": "What Data Science Actually Is (No Jargon)",
+        "analogy": "Suppose you run a small online shop and notice sales jump every Friday evening, while red hoodies always get returned. Noticing that pattern and acting on it is data science.",
+        "concept": "Data science simply means collecting messy real-world records, cleaning out mistakes, and spotting patterns that help people make smarter decisions.",
+        "example": "Before any fancy AI model is built, 80 percent of the real job is asking good questions and organizing tables of numbers cleanly.",
+        "practice": "Look at a simple spreadsheet of your own monthly expenses—list your top 3 categories and write one pattern you didn't notice before.",
+    },
+]
+
+OPPORTUNITY_SPOTLIGHTS = [
+    {
+        "headline": "Free Student AI & Cloud Perks (Like Google AI Pro & GitHub Student Pack)",
+        "details": "Major tech companies give students and beginners thousands of dollars in free AI tools, cloud credits, and pro coding assistants just for verifying a school email or student ID.",
+        "where": "Search 'Google AI Pro for Students', 'GitHub Student Developer Pack', and 'Microsoft Azure for Students'.",
+        "tip": "Even if you're not in a computer science degree, most accredited university or college emails qualify.",
+    },
+    {
+        "headline": "Paid Remote Data & AI Training Gigs for Beginners",
+        "details": "AI labs constantly hire people around the world to rate AI answers, fact-check responses, and clean small datasets from home—no 5-year degree required.",
+        "where": "Check Outlier.ai, DataAnnotation.tech, Scale AI (Remotasks), and Hugging Face Jobs.",
+        "tip": "Take your time on the free entrance assessment—careful, accurate writing is what gets you accepted.",
+    },
+    {
+        "headline": "Beginner-Friendly AI Fellowships & Funded Research Programs",
+        "details": "Several global programs pay stipends or cover travel so learners from underrepresented regions can build real machine learning projects with mentors.",
+        "where": "Look up DeepLearning.AI scholarships, AI4All, Zindi Africa competitions, and Kaggle Community Grants.",
+        "tip": "Keep one public GitHub link with 2 small, well-explained projects—mentors care far more about curiosity than fancy titles.",
+    },
+]
 
 
 def fetch_rss_items(url: str, limit: int = 5) -> list[dict]:
@@ -113,127 +179,166 @@ def pick_images(show_key: str, count: int, ep_num: int) -> list[str]:
 
 
 def fallback_opportunities(ep_num: int, items: list[dict]) -> dict:
-    """Build an Opportunities episode script using live feed items or curated tracks."""
-    top = items[0]["title"] if items else "Google AI Pro & Cloud Student Credits, Remote Data Fellowships, and Open AI Engineering Roles"
-    src = items[0]["link"] if items and items[0].get("link") else "grow.google / careers.google.com / huggingface.co/jobs"
+    """Build a novice-friendly ~2-minute Opportunities episode."""
+    spot = OPPORTUNITY_SPOTLIGHTS[(ep_num - 1) % len(OPPORTUNITY_SPOTLIGHTS)]
+    live_title = items[0]["title"] if items else "New open-source AI tools & community roles"
+    live_link = items[0]["link"] if items and items[0].get("link") else "huggingface.co/jobs"
+
     return {
-        "title": f"AI & Data Radar Ep. {ep_num}: Top Open Opportunities Right Now #Shorts",
+        "title": f"AI & Data Radar Ep. {ep_num}: {spot['headline'][:52]} #Shorts",
         "description": (
             f"AI & Data Radar — Episode {ep_num}\n"
-            f"Featured topic: {top}\n"
-            f"Where to check full details: {src}\n\n"
+            f"Spotlight: {spot['headline']}\n"
+            f"Where to check & apply: {spot['where']}\n"
+            f"Latest AI community update: {live_title} ({live_link})\n\n"
             "Follow GolegitTech for daily Data & AI jobs, fellowships, gigs, and student perks!"
         ),
         "scenes": [
             {
-                "narration": f"Welcome to AI and Data Radar, episode {ep_num}. If you are looking for real opportunities in data and AI, here is what you should be checking right now.",
-                "caption": f"AI & Data Radar Ep. {ep_num}: New Opportunities"
+                "narration": f"Hey, welcome back to AI and Data Radar, episode {ep_num}. If you're trying to break into tech or data, you don't always need years of experience—you just need to know where the doors are open.",
+                "caption": f"AI & Data Radar Ep. {ep_num}: Open Doors in Data & AI"
             },
             {
-                "narration": f"First on our radar today: {top}. Whether it is a student perk, a remote fellowship, or an entry-level data role, timing matters.",
-                "caption": "On the Radar: Active AI & Data Opportunities"
+                "narration": f"Today's spotlight is {spot['headline']}. Let's break down what this actually is, who it's for, and how you can take advantage of it in plain English.",
+                "caption": f"Today's Spotlight: {spot['headline'][:52]}"
             },
             {
-                "narration": "Opportunity category one: Student and developer AI programs. Tech companies regularly release free pro tiers, cloud credits, and certifications—just like Google AI Pro for students.",
-                "caption": "1. Student Perks & Free AI Pro / Cloud Credits"
+                "narration": spot["details"],
+                "caption": "What It Is: Real access without years of experience."
             },
             {
-                "narration": "Opportunity category two: Research fellowships and internships. Look for open cohorts at AI labs, university partnerships, and open-source foundations that pay stipends while you learn.",
-                "caption": "2. Paid Research Fellowships & AI Cohorts"
+                "narration": "A lot of beginners miss opportunities like this because they assume it's only for senior engineers. In reality, companies want people who are reliable, curious, and willing to learn.",
+                "caption": "Myth: 'It's only for experts.' Truth: Curiosity wins."
             },
             {
-                "narration": "Opportunity category three: Remote data gigs and junior AI engineering roles. Companies need people who can clean data, build RAG pipelines, and automate workflows.",
-                "caption": "3. Remote Data Gigs & Junior AI Builder Roles"
+                "narration": f"So, where do you actually find these? {spot['where']} I've put the exact names right in the video description so you can look them up after watching.",
+                "caption": "Where to Look: Exact names & links in description."
             },
             {
-                "narration": "How do you stand out when you apply? Don't just send a blank resume. Attach one clean GitHub project or a short two-minute demo showing you solved a real problem.",
-                "caption": "Stand Out: Attach 1 real GitHub project or demo."
+                "narration": f"Also on our radar from the AI community today: {live_title}. Keeping an eye on new releases helps you spot which skills companies are hiring for next.",
+                "caption": "Community Update: Watch what skills are growing next."
             },
             {
-                "narration": "Check the video description for the exact places to verify today's listings, save this episode, and follow Go Legit Tech so you never miss the next opportunity drop.",
-                "caption": "Full links in description! Follow GolegitTech."
+                "narration": f"Here's one quick tip to stand out when you apply: {spot['tip']}",
+                "caption": "Pro Tip: Stand out with 1 clean example or careful work."
+            },
+            {
+                "narration": "Even if you start with just one small project on GitHub or one completed online challenge, that already puts you ahead of ninety percent of applicants who only send a resume.",
+                "caption": "1 small public project beats 100 plain resumes."
+            },
+            {
+                "narration": "Save this video so you don't forget where to apply, share it with a friend looking for tech opportunities, and follow Go Legit Tech for tomorrow's drop.",
+                "caption": "Save & share with a friend! Follow GolegitTech."
             }
         ],
     }
 
 
 def fallback_academy(ep_num: int, roadmap: list[str]) -> dict:
-    """Build a structured 2-Year Data Science & AI Teaching Plan episode."""
+    """Build a novice-friendly ~2-minute Day-by-Day Data Science & AI lesson."""
     day_num = ((ep_num - 1) % 730) + 1
     month_idx = min(23, (day_num - 1) // 30)
     month_topic = roadmap[month_idx]
+    lesson = ACADEMY_LESSONS[(ep_num - 1) % len(ACADEMY_LESSONS)]
+
     return {
-        "title": f"2-Year AI & Data Academy | Day {day_num}/730: {month_topic.split(':')[1].strip()[:48]} #Shorts",
+        "title": f"2-Year AI Academy | Day {day_num}/730: {lesson['topic'][:46]} #Shorts",
         "description": (
             f"2-Year AI & Data Academy — Day {day_num} of 730\n"
-            f"Current Module: {month_topic}\n\n"
-            "Follow GolegitTech daily to complete the full 2-year Data Science & AI roadmap step by step!"
+            f"Today's Lesson: {lesson['topic']}\n"
+            f"Roadmap Phase: {month_topic}\n\n"
+            "Zero jargon. Just 2 minutes a day to master Data Science & AI!"
         ),
         "scenes": [
             {
-                "narration": f"Welcome to the Two-Year AI and Data Academy, day {day_num} of seven hundred and thirty. Every afternoon, we break down one focused step on your path to mastering data science and AI.",
-                "caption": f"Day {day_num}/730: 2-Year AI & Data Academy"
+                "narration": f"Welcome to day {day_num} of our Two-Year AI and Data Academy. If you're a complete beginner and tech words usually sound confusing, you are in the exact right place.",
+                "caption": f"Day {day_num}/730: 2-Year AI & Data Academy (Zero Jargon)"
             },
             {
-                "narration": f"Right now, we are in {month_topic}. Most beginners quit because they try to learn everything at once. Instead, we build one solid brick per day.",
-                "caption": f"Current Focus: {month_topic[:55]}"
+                "narration": f"Today's topic is: {lesson['topic']}. We're currently in {month_topic}, and we're taking it one calm, simple step at a time.",
+                "caption": f"Today: {lesson['topic'][:54]}"
             },
             {
-                "narration": "Core concept for today's lesson: understand why the data shape and inputs matter before you touch any model. Clean, structured thinking beats memorizing syntax every time.",
-                "caption": "Lesson Core: Master data structure before complex models."
+                "narration": lesson["analogy"],
+                "caption": "Think of It Like Real Life (Simple Analogy)"
             },
             {
-                "narration": "Here is your practical twenty-minute drill for today. Open a blank notebook or terminal, write a small working example by hand without copy-pasting, and break it on purpose to see the error.",
-                "caption": "Today's 20-Min Drill: Build by hand & test edge cases."
+                "narration": lesson["concept"],
+                "caption": "How It Works in Plain English"
             },
             {
-                "narration": "Then write three sentences in your own notes explaining what you learned as if you were teaching a friend. If you can explain it simply, you actually own the skill.",
-                "caption": "Retention Rule: Explain the concept in 3 simple lines."
+                "narration": lesson["example"],
+                "caption": "A Simple Real-World Example"
             },
             {
-                "narration": "Consistency over two years compounds faster than any weekend bootcamp. Comment 'Day done' once you finish today's practice, and follow Go Legit Tech for tomorrow's lesson.",
-                "caption": "Comment 'Day done' & follow GolegitTech for Day " + str(day_num + 1)
+                "narration": "Notice how you didn't need any heavy math or scary terminology to understand that? Every big AI system you see today—even ChatGPT or Gemini—is built out of simple building blocks just like this.",
+                "caption": "Big AI systems are built from simple blocks like this."
+            },
+            {
+                "narration": f"Now, don't just watch—let's make it stick with a quick fifteen-minute practice. {lesson['practice']}",
+                "caption": "15-Min Practice: Try it yourself today!"
+            },
+            {
+                "narration": "And here's a simple rule: after you try it, write down in two sentences what happened, as if you were explaining it to a younger sibling. That locks it into your memory.",
+                "caption": "Memory Trick: Explain it in 2 simple sentences."
+            },
+            {
+                "narration": f"Once you finish today's practice, drop 'Day {day_num} done' in the comments so we can track your streak together, and follow Go Legit Tech for tomorrow's lesson.",
+                "caption": f"Comment 'Day {day_num} done' & follow GolegitTech!"
             }
         ],
     }
 
 
 def fallback_trendy_ai(ep_num: int, items: list[dict]) -> dict:
-    """Build a Trendy AI episode using live AI news feeds."""
-    top = items[0]["title"] if items else "Open-Source AI Agents & Local Reasoning Models"
+    """Build a novice-friendly ~2-minute Trendy AI episode."""
+    top = items[0]["title"] if items else "Open-Source AI Assistants Running Locally on Everyday Laptops"
     src = items[0]["link"] if items and items[0].get("link") else "huggingface.co/blog • arxiv.org/list/cs.AI/recent"
+
     return {
         "title": f"Trendy AI Ep. {ep_num}: {top[:55]} #Shorts",
         "description": (
             f"Trendy AI — Episode {ep_num}\n"
-            f"Today's Trending Topic: {top}\n"
-            f"Full details & source: {src}\n\n"
-            "Follow GolegitTech for a new Trendy AI episode every night!"
+            f"What's Trending: {top}\n"
+            f"Full details & official source: {src}\n\n"
+            "Follow GolegitTech every night for plain-English Trendy AI episodes!"
         ),
         "scenes": [
             {
-                "narration": f"Welcome to Trendy AI, episode {ep_num}. Every night we break down what is actually trending in AI, how you can benefit from it, and where to read the full details.",
-                "caption": f"Trendy AI • Episode {ep_num}"
+                "narration": f"Hey, welcome to Trendy AI, episode {ep_num}. Every night, we take what everyone in the AI world is talking about, strip away the confusing tech buzzwords, and show you how you can actually benefit from it.",
+                "caption": f"Trendy AI • Episode {ep_num} (Plain English)"
             },
             {
-                "narration": f"Tonight's spotlight: {top}. This is getting huge attention across the AI community right now, and for good reason.",
-                "caption": f"Trending Now: {top[:58]}"
+                "narration": f"So, what is trending right now? {top}. Now, that headline might sound super technical at first, so let's translate it into normal human language.",
+                "caption": f"Trending Now: {top[:54]}"
             },
             {
-                "narration": "Why does this matter to you? Every major shift in AI lowers the barrier to building faster, automating repetitive work, or launching smarter side projects.",
-                "caption": "Why It Matters: Faster workflows & lower barrier to build."
+                "narration": "Think about AI like a smartphone. Ten years ago, smartphones were slow and expensive. Every few months now, AI tools are getting faster, cheaper, and easier for regular people to use—not just big tech companies.",
+                "caption": "The Big Picture: AI is getting faster & easier for everyone."
             },
             {
-                "narration": "Here is how you can benefit starting tomorrow. First, test the core workflow on one real task in your study or work routine instead of just watching demos.",
-                "caption": "How to Benefit #1: Test it on 1 real daily task."
+                "narration": "That's what this update is really about: giving everyday creators, students, and small teams capabilities that used to cost thousands of dollars just a year ago.",
+                "caption": "What It Means: Pro-level tools now reachable for beginners."
             },
             {
-                "narration": "Second, document what works and share your results. Early adopters who turn new AI tools into clear tutorials and solutions grow the fastest.",
-                "caption": "How to Benefit #2: Document & share what you build."
+                "narration": "Now, how can you personally benefit from this starting tomorrow? First, don't just read the news—pick one boring task in your week, like summarizing notes, drafting emails, or organizing a study plan, and test an AI tool on it.",
+                "caption": "Benefit #1: Use AI on 1 boring task in your week."
             },
             {
-                "narration": f"Want the full technical details and official release notes? Check the source link in the description, and follow Go Legit Tech for tomorrow night's Trendy AI episode.",
-                "caption": "Full source link in description! Follow GolegitTech."
+                "narration": "Second, learn how to explain what you tested. People who take new AI tools and turn them into simple guides, templates, or services for local businesses are building real income streams right now.",
+                "caption": "Benefit #2: Turn what you learn into guides or services."
+            },
+            {
+                "narration": "And remember: you don't need to chase every single new app every day. Master one solid workflow at a time, and you'll already be ahead of almost everyone else.",
+                "caption": "Rule: Master 1 useful workflow instead of chasing hype."
+            },
+            {
+                "narration": "Want to read the full official announcement and dig into all the details yourself? I've dropped the exact source link right in the video description below.",
+                "caption": "Full source & details linked in the description!"
+            },
+            {
+                "narration": "Save this episode, tell me in the comments what AI tool you use the most right now, and follow Go Legit Tech for tomorrow night's Trendy AI episode.",
+                "caption": "Comment your favorite AI tool & follow GolegitTech!"
             }
         ],
     }
@@ -260,11 +365,17 @@ def generate_episode(show_key: str) -> tuple[Path, dict]:
         items = fetch_rss_items("https://huggingface.co/blog/feed.xml", 5) or fetch_rss_items("https://export.arxiv.org/rss/cs.AI", 5)
 
     gemini_prompt = (
-        f"Write a 6-to-8 scene vertical educational video script (~150-180 words total, ~60-90 seconds) "
-        f"for show '{show['name']}' (Episode {ep_num}, date {today}). "
+        f"You are a warm, friendly tech educator speaking to a complete beginner in AI and data. "
+        f"Write a 9-to-11 scene vertical educational video script (~260-300 words total, ~1 minute 45 seconds to 2 minutes when spoken calmly) "
+        f"for the show '{show['name']}' (Episode {ep_num}, date {today}). "
         f"Context/news items: {json.dumps(items[:3])}. "
-        f"Return JSON with keys: title (max 85 chars, include #Shorts), description (include full source/where to find details and hashtags {show['hashtags']}), "
-        f"and scenes (array of objects with narration and caption under 65 chars)."
+        f"STRICT RULES:\n"
+        f"- Zero unexplained jargon! If you mention any tech term, immediately explain it with a simple everyday analogy.\n"
+        f"- Use natural, conversational spoken English (contractions like you're, don't, it's; warm transitions like 'Think about it like this...').\n"
+        f"- Structure: Relatable hook -> Plain-English explanation + analogy -> Concrete example -> Practical takeaway/action for today -> Friendly CTA.\n"
+        f"- Include exact places/links in the description where viewers can find full details or apply.\n"
+        f"Return JSON with keys: title (max 85 chars, include #Shorts), description (include full details/sources and hashtags {show['hashtags']}), "
+        f"and scenes (array of 9-11 objects, each with 'narration' and short mobile-friendly 'caption' under 60 chars)."
     )
     script = call_gemini_script(gemini_prompt)
 
@@ -294,8 +405,8 @@ def generate_episode(show_key: str) -> tuple[Path, dict]:
         "output_name": out_name,
         "brand": brand_pill,
         "tts_engine": "edge",
-        "voice": "en-US-BrianNeural",
-        "edge_rate": "+4%",
+        "voice": "en-US-AndrewMultilingualNeural",
+        "edge_rate": "+0%",
         "ambient_bed": True,
         "scenes": script["scenes"],
     }

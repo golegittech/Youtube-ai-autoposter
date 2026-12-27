@@ -117,11 +117,24 @@ def render_captioned_frame(
 
 
 async def generate_edge_tts(text: str, voice: str, rate_str: str, out_mp3: Path) -> None:
-    """Generate natural neural TTS audio using edge-tts."""
+    """Generate natural neural TTS audio using edge-tts with automatic voice fallback."""
     import edge_tts
 
-    communicate = edge_tts.Communicate(text, voice=voice, rate=rate_str)
-    await communicate.save(str(out_mp3))
+    candidates = [voice, "en-US-AndrewMultilingualNeural", "en-US-BrianMultilingualNeural", "en-US-GuyNeural"]
+    seen: list[str] = []
+    for v in candidates:
+        if v and v not in seen:
+            seen.append(v)
+
+    last_err: Exception | None = None
+    for v in seen:
+        try:
+            communicate = edge_tts.Communicate(text, voice=v, rate=rate_str)
+            await communicate.save(str(out_mp3))
+            return
+        except Exception as exc:
+            last_err = exc
+    raise RuntimeError(f"All edge-tts voices failed: {last_err}")
 
 
 def master_voice_audio(src_audio: Path, wav_path: Path) -> None:
@@ -152,8 +165,8 @@ def generate_ambient_bed(duration: float, out_wav: Path) -> None:
         "0.16*sin(2*PI*261.63*t)"
     )
     af = (
-        f"lowpass=f=420,"
-        f"volume=0.055,"
+        f"lowpass=f=400,"
+        f"volume=0.04,"
         f"afade=t=in:st=0:d=1.5,"
         f"afade=t=out:st={fade_out_start:.2f}:d=2.0"
     )
@@ -243,7 +256,7 @@ def build_reel(config_path: Path, output_path: Path | None = None) -> Path:
 
     brand = cfg.get("brand", "GolegitTech  •  AI & Tech")
     tts_engine = cfg.get("tts_engine", "edge")
-    voice = cfg.get("voice", "en-US-BrianNeural")
+    voice = cfg.get("voice", "en-US-AndrewMultilingualNeural")
     rate = int(cfg.get("rate", 185))
     edge_rate = cfg.get("edge_rate", "+0%")
     add_ambient_bed = bool(cfg.get("ambient_bed", True))
