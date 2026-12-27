@@ -237,7 +237,8 @@ def build_reel(config_path: Path, output_path: Path | None = None) -> Path:
 
     cfg = json.loads(config_path.read_text(encoding="utf-8"))
     base_dir = config_path.parent
-    out = output_path or (base_dir / "reels_queue" / f"{cfg['output_name']}.mp4")
+    script_dir = Path(__file__).resolve().parent
+    out = output_path or (script_dir / "reels_queue" / f"{cfg['output_name']}.mp4")
     out.parent.mkdir(parents=True, exist_ok=True)
 
     brand = cfg.get("brand", "GolegitTech  •  AI & Tech")
@@ -254,7 +255,10 @@ def build_reel(config_path: Path, output_path: Path | None = None) -> Path:
             sc = dict(scene)
             for key in ("image", "audio"):
                 if sc.get(key) and not Path(sc[key]).is_absolute():
-                    sc[key] = str((base_dir / sc[key]).resolve())
+                    cand = (base_dir / sc[key]).resolve()
+                    if not cand.exists():
+                        cand = (script_dir / sc[key]).resolve()
+                    sc[key] = str(cand)
             clips.append(build_scene_clip(sc, idx, tmp_dir, brand, tts_engine, voice, rate, edge_rate))
 
         concat_file = tmp_dir / "concat.txt"
