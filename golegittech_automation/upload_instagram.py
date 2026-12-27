@@ -51,20 +51,19 @@ def upload_to_instagram(meta_path: Path) -> str:
     creation_id = init_data["id"]
     upload_uri = init_data.get("uri") or f"https://rupload.facebook.com/ig-api-upload/v21.0/{creation_id}"
 
-    # 2. Stream raw .mp4 bytes directly to Meta's rupload endpoint
-    file_size = video_path.stat().st_size
-    with video_path.open("rb") as fh:
-        up_resp = requests.post(
-            upload_uri,
-            headers={
-                "Authorization": f"OAuth {ig_token}",
-                "offset": "0",
-                "file_size": str(file_size),
-                "Content-Type": "application/octet-stream",
-            },
-            data=fh,
-            timeout=180,
-        )
+    # 2. Upload raw .mp4 bytes directly to Meta's rupload endpoint (exact Content-Length, no chunked encoding)
+    video_bytes = video_path.read_bytes()
+    file_size = len(video_bytes)
+    up_resp = requests.post(
+        upload_uri,
+        headers={
+            "Authorization": f"OAuth {ig_token}",
+            "offset": "0",
+            "file_size": str(file_size),
+        },
+        data=video_bytes,
+        timeout=180,
+    )
     if not up_resp.ok:
         raise RuntimeError(f"Instagram binary upload failed ({up_resp.status_code}): {up_resp.text}")
 
