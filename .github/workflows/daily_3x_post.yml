@@ -110,4 +110,5 @@ jobs:
           git config user.email "bot@golegittech.local"
           git add golegittech_automation/state.json
           git commit -m "chore: advance ${{ steps.pick_show.outputs.show }} episode counter" || exit 0
+          git pull --rebase -X ours origin main
           git push
