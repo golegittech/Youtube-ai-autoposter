@@ -106,8 +106,8 @@ jobs:
       - name: Save updated episode counter (state.json)
         if: ${{ !cancelled() && inputs.dry_run != true && steps.gen.outcome == 'success' }}
         run: |
-          git config user.name "GolegitTech Bot"
-          git config user.email "bot@golegittech.local"
+          git config user.name "golegittech"
+          git config user.email "golegittech@gmail.com"
           git add golegittech_automation/state.json
           git commit -m "chore: advance ${{ steps.pick_show.outputs.show }} episode counter" || exit 0
           git pull --rebase -X ours origin main
