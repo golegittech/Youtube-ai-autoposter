@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import os
+import re
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
@@ -122,8 +124,14 @@ OPPORTUNITY_SPOTLIGHTS = [
 ]
 
 
-def fetch_rss_items(url: str, limit: int = 5) -> list[dict]:
-    """Fetch recent title + link pairs from an RSS/Atom feed (best-effort)."""
+def clean_html(raw: str) -> str:
+    """Strip HTML tags and collapse whitespace."""
+    text = re.sub(r"<[^>]+>", " ", html.unescape(raw or ""))
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def fetch_rss_items(url: str, limit: int = 8) -> list[dict]:
+    """Fetch recent title, link, and short summary from an RSS/Atom feed (best-effort)."""
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "GolegitTechBot/1.0"})
         with urllib.request.urlopen(req, timeout=10) as resp:
@@ -131,21 +139,38 @@ def fetch_rss_items(url: str, limit: int = 5) -> list[dict]:
         root = ET.fromstring(xml_data)
         items = []
         for item in root.findall(".//item")[:limit]:
-            title = (item.findtext("title") or "").strip()
+            title = clean_html(item.findtext("title") or "")
             link = (item.findtext("link") or "").strip()
+            desc = clean_html(item.findtext("description") or "")[:240]
             if title:
-                items.append({"title": title, "link": link})
+                items.append({"title": title, "link": link, "summary": desc})
         if not items:
             ns = {"atom": "http://www.w3.org/2005/Atom"}
             for entry in root.findall(".//atom:entry", ns)[:limit]:
-                title = (entry.findtext("atom:title", namespaces=ns) or "").strip()
+                title = clean_html(entry.findtext("atom:title", namespaces=ns) or "")
                 link_el = entry.find("atom:link", ns)
                 link = link_el.attrib.get("href", "") if link_el is not None else ""
+                desc = clean_html(entry.findtext("atom:summary", namespaces=ns) or "")[:240]
                 if title:
-                    items.append({"title": title, "link": link})
+                    items.append({"title": title, "link": link, "summary": desc})
         return items
     except Exception:
         return []
+
+
+def gather_fresh_items(urls: list[str], used_links: list[str]) -> list[dict]:
+    """Collect items across multiple feeds and prioritize ones not yet covered."""
+    all_items: list[dict] = []
+    seen: set[str] = set()
+    used_set = set(used_links)
+    for url in urls:
+        for item in fetch_rss_items(url, limit=8):
+            key = item.get("link") or item.get("title")
+            if key and key not in seen:
+                seen.add(key)
+                all_items.append(item)
+    fresh = [it for it in all_items if (it.get("link") or it.get("title")) not in used_set]
+    return fresh if fresh else all_items
 
 
 def call_gemini_script(prompt: str) -> dict | None:
@@ -291,9 +316,27 @@ def fallback_academy(ep_num: int, roadmap: list[str]) -> dict:
 
 
 def fallback_trendy_ai(ep_num: int, items: list[dict]) -> dict:
-    """Build a novice-friendly ~2-minute Trendy AI episode."""
-    top = items[0]["title"] if items else "Open-Source AI Assistants Running Locally on Everyday Laptops"
-    src = items[0]["link"] if items and items[0].get("link") else "huggingface.co/blog • arxiv.org/list/cs.AI/recent"
+    """Build a varied, novice-friendly ~2-minute Trendy AI episode from a fresh topic."""
+    pick = items[0] if items else {}
+    top = pick.get("title") or "Open-Source AI Assistants Running Locally on Everyday Laptops"
+    src = pick.get("link") or "huggingface.co/blog • techcrunch.com/category/artificial-intelligence"
+    summary = pick.get("summary") or "This release makes modern AI faster, cheaper, and easier for everyday builders and learners."
+
+    angles = [
+        (
+            "Think of it like moving from expensive studio gear to a phone camera—suddenly anyone can create and experiment without needing a huge budget.",
+            "Test one simple use case this week, like summarizing long PDFs, drafting study notes, or organizing messy spreadsheets.",
+        ),
+        (
+            "Imagine having a patient study partner or junior assistant available 24/7 that never gets tired of answering basic questions.",
+            "Use this to learn faster: paste a confusing paragraph or error message and ask it to explain it like you're ten years old.",
+        ),
+        (
+            "Just like spreadsheets changed office work decades ago, tools like this quietly remove hours of repetitive typing and searching.",
+            "Look around your daily routine or local businesses—offering to set up one simple time-saving AI workflow is a real, paid skill.",
+        ),
+    ]
+    analogy, benefit = angles[(ep_num - 1) % len(angles)]
 
     return {
         "title": f"Trendy AI Ep. {ep_num}: {top[:55]} #Shorts",
@@ -305,40 +348,36 @@ def fallback_trendy_ai(ep_num: int, items: list[dict]) -> dict:
         ),
         "scenes": [
             {
-                "narration": f"Hey, welcome to Trendy AI, episode {ep_num}. Every night, we take what everyone in the AI world is talking about, strip away the confusing tech buzzwords, and show you how you can actually benefit from it.",
-                "caption": f"Trendy AI • Episode {ep_num} (Plain English)"
+                "narration": f"Hey, welcome to Trendy AI, episode {ep_num}. Every night, we pick a fresh AI story people are talking about, translate it into plain English, and show you how to benefit.",
+                "caption": f"Trendy AI • Episode {ep_num}"
             },
             {
-                "narration": f"So, what is trending right now? {top}. Now, that headline might sound super technical at first, so let's translate it into normal human language.",
+                "narration": f"Tonight's trending topic is: {top}. Let's break down what actually happened without any confusing tech jargon.",
                 "caption": f"Trending Now: {top[:54]}"
             },
             {
-                "narration": "Think about AI like a smartphone. Ten years ago, smartphones were slow and expensive. Every few months now, AI tools are getting faster, cheaper, and easier for regular people to use—not just big tech companies.",
-                "caption": "The Big Picture: AI is getting faster & easier for everyone."
+                "narration": f"In simple terms: {summary}",
+                "caption": "What Happened (Plain English)"
             },
             {
-                "narration": "That's what this update is really about: giving everyday creators, students, and small teams capabilities that used to cost thousands of dollars just a year ago.",
-                "caption": "What It Means: Pro-level tools now reachable for beginners."
+                "narration": analogy,
+                "caption": "Why It Matters to Everyday People"
             },
             {
-                "narration": "Now, how can you personally benefit from this starting tomorrow? First, don't just read the news—pick one boring task in your week, like summarizing notes, drafting emails, or organizing a study plan, and test an AI tool on it.",
-                "caption": "Benefit #1: Use AI on 1 boring task in your week."
+                "narration": f"Here is how you can benefit starting tomorrow. {benefit}",
+                "caption": "How You Can Benefit Today"
             },
             {
-                "narration": "Second, learn how to explain what you tested. People who take new AI tools and turn them into simple guides, templates, or services for local businesses are building real income streams right now.",
-                "caption": "Benefit #2: Turn what you learn into guides or services."
+                "narration": "Second, don't try to master twenty new AI tools at once. Pick one real problem in your study, job, or side hustle and practice solving it cleanly.",
+                "caption": "Tip: Solve 1 real problem instead of chasing hype."
             },
             {
-                "narration": "And remember: you don't need to chase every single new app every day. Master one solid workflow at a time, and you'll already be ahead of almost everyone else.",
-                "caption": "Rule: Master 1 useful workflow instead of chasing hype."
+                "narration": "Want to read the full announcement and explore all the details yourself? I put the exact source link right in the video description below.",
+                "caption": "Full source link in the description!"
             },
             {
-                "narration": "Want to read the full official announcement and dig into all the details yourself? I've dropped the exact source link right in the video description below.",
-                "caption": "Full source & details linked in the description!"
-            },
-            {
-                "narration": "Save this episode, tell me in the comments what AI tool you use the most right now, and follow Go Legit Tech for tomorrow night's Trendy AI episode.",
-                "caption": "Comment your favorite AI tool & follow GolegitTech!"
+                "narration": "Save this episode, drop a comment with what you want us to break down next, and follow Go Legit Tech for tomorrow night's Trendy AI episode.",
+                "caption": "Comment what to cover next & follow GolegitTech!"
             }
         ],
     }
@@ -353,16 +392,33 @@ def generate_episode(show_key: str) -> tuple[Path, dict]:
     state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
     ep_num = int(state["episodes"].get(show_key, 0)) + 1
     state["episodes"][show_key] = ep_num
-    STATE_PATH.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    used_links: list[str] = state.setdefault("used_links", [])
 
     show = cfg["shows"][show_key]
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
     items = []
     if show_key == "opportunities":
-        items = fetch_rss_items("https://huggingface.co/blog/feed.xml", 5) or fetch_rss_items("https://hnrss.org/newest?q=AI+fellowship+OR+scholarship+OR+jobs", 5)
+        items = gather_fresh_items([
+            "https://hnrss.org/newest?q=AI+fellowship+OR+scholarship+OR+grant+OR+internship",
+            "https://remoteok.com/remote-ai-jobs.rss",
+            "https://huggingface.co/blog/feed.xml",
+        ], used_links)
     elif show_key == "trendy_ai":
-        items = fetch_rss_items("https://huggingface.co/blog/feed.xml", 5) or fetch_rss_items("https://export.arxiv.org/rss/cs.AI", 5)
+        items = gather_fresh_items([
+            "https://techcrunch.com/category/artificial-intelligence/feed/",
+            "https://hnrss.org/frontpage?q=AI+OR+LLM+OR+OpenAI+OR+Gemini+OR+Claude",
+            "https://huggingface.co/blog/feed.xml",
+            "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+        ], used_links)
+
+    if items:
+        chosen_key = items[0].get("link") or items[0].get("title")
+        if chosen_key and chosen_key not in used_links:
+            used_links.append(chosen_key)
+            state["used_links"] = used_links[-100:]
+
+    STATE_PATH.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
 
     gemini_prompt = (
         f"You are a warm, friendly tech educator speaking to a complete beginner in AI and data. "
