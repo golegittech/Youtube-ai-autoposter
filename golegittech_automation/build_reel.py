@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a 1080x1920 (9:16) educational Reel/Short .mp4 with studio-mastered audio."""
+"""Build a 1080x1920 (9:16) educational video from .mp4 clips or images with clean subtitles & studio audio."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def get_duration(media_path: Path) -> float:
 
 
 def load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    """Load a clean bold sans-serif font on macOS, falling back to default."""
+    """Load a clean bold sans-serif font on macOS or Linux, falling back to default."""
     candidates = [
         "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
         "/System/Library/Fonts/Helvetica.ttc",
@@ -59,61 +59,46 @@ def load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return ImageFont.load_default()
 
 
-def render_captioned_frame(
-    image_path: Path,
-    caption: str,
-    brand: str,
-    out_path: Path,
-) -> None:
-    """Resize/crop image to 1080x1920 and burn in a crisp mobile-friendly caption card."""
-    base = Image.open(image_path).convert("RGBA")
-    canvas = ImageOps.fit(base, (W, H), method=Image.Resampling.LANCZOS)
+def render_subtitle_overlay(caption: str, out_png: Path) -> None:
+    """Render clean, minimal cinematic subtitles (white text + dark outline, no bulky box) on transparent PNG."""
     overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    if not caption.strip():
+        overlay.save(out_png)
+        return
+
     draw = ImageDraw.Draw(overlay)
+    wrapped = "\n".join(textwrap.wrap(caption.strip(), width=30))
+    cap_font = load_font(50)
 
-    if brand:
-        brand_font = load_font(34)
-        bbox = draw.textbbox((0, 0), brand, font=brand_font)
-        bw, bh = bbox[2] - bbox[0], bbox[3] - bbox[1]
-        px, py = 32, 16
-        rx0 = (W - bw) // 2 - px
-        ry0 = 90
-        draw.rounded_rectangle(
-            [rx0, ry0, rx0 + bw + 2 * px, ry0 + bh + 2 * py],
-            radius=28,
-            fill=(10, 18, 36, 185),
-            outline=(56, 189, 248, 180),
-            width=2,
-        )
-        draw.text((rx0 + px, ry0 + py - 4), brand, font=brand_font, fill=(224, 242, 254, 255))
+    # Subtle bottom gradient strip for readability without a boxy card
+    for row in range(int(H * 0.72), H):
+        alpha = int(130 * ((row - H * 0.72) / (H * 0.28)))
+        draw.line([(0, row), (W, row)], fill=(0, 0, 0, alpha))
 
-    wrapped = "\n".join(textwrap.wrap(caption.strip(), width=26))
-    cap_font = load_font(54)
-    tbbox = draw.multiline_textbbox((0, 0), wrapped, font=cap_font, spacing=16, align="center")
-    tw, th = tbbox[2] - tbbox[0], tbbox[3] - tbbox[1]
-    pad_x, pad_y = 44, 34
-    box_w = min(W - 96, tw + 2 * pad_x)
-    x0 = (W - box_w) // 2
-    y0 = int(H * 0.68)
-    draw.rounded_rectangle(
-        [x0, y0, x0 + box_w, y0 + th + 2 * pad_y],
-        radius=30,
-        fill=(8, 12, 24, 200),
-        outline=(56, 189, 248, 140),
-        width=2,
-    )
     draw.multiline_text(
-        (W // 2, y0 + pad_y),
+        (W // 2, int(H * 0.80)),
         wrapped,
         font=cap_font,
         fill=(255, 255, 255, 255),
-        spacing=16,
+        stroke_width=4,
+        stroke_fill=(0, 0, 0, 235),
+        spacing=14,
         align="center",
         anchor="ma",
     )
+    overlay.save(out_png)
 
+
+def render_captioned_frame(image_path: Path, caption: str, out_path: Path) -> None:
+    """Resize/crop image to 1080x1920 and composite clean minimal subtitles."""
+    base = Image.open(image_path).convert("RGBA")
+    canvas = ImageOps.fit(base, (W, H), method=Image.Resampling.LANCZOS)
+    sub_png = out_path.with_suffix(".sub.png")
+    render_subtitle_overlay(caption, sub_png)
+    overlay = Image.open(sub_png).convert("RGBA")
     final = Image.alpha_composite(canvas, overlay).convert("RGB")
     final.save(out_path, quality=95)
+    sub_png.unlink(missing_ok=True)
 
 
 async def generate_edge_tts(text: str, voice: str, rate_str: str, out_mp3: Path) -> None:
@@ -157,7 +142,6 @@ def master_voice_audio(src_audio: Path, wav_path: Path) -> None:
 def generate_ambient_bed(duration: float, out_wav: Path) -> None:
     """Synthesize a warm, copyright-free low-volume ambient tech synth pad."""
     fade_out_start = max(0.0, duration - 2.0)
-    # Soft warm A-minor9 chord (A2=110, E3=164.81, B3=246.94, C4=261.63) low-passed
     expr = (
         "0.28*sin(2*PI*110*t) + "
         "0.22*sin(2*PI*164.81*t) + "
@@ -184,23 +168,15 @@ def build_scene_clip(
     scene: dict,
     idx: int,
     tmp_dir: Path,
-    brand: str,
     tts_engine: str,
     voice: str | None,
     rate: int,
     edge_rate: str,
     fps: int = 30,
 ) -> Path:
-    """Render one scene (captioned image + mastered narration audio) to an .mp4 clip."""
-    image_path = Path(scene["image"]).expanduser().resolve()
-    if not image_path.exists():
-        raise FileNotFoundError(f"Scene {idx} image not found: {image_path}")
-
+    """Render one scene (video clip or image + clean subtitles + mastered narration) to .mp4."""
     narration = scene["narration"].strip()
-    caption = (scene.get("caption") or narration).strip()
-
-    frame_path = tmp_dir / f"frame_{idx:02d}.jpg"
-    render_captioned_frame(image_path, caption, brand, frame_path)
+    caption = (scene.get("caption") or "").strip()
 
     wav_path = tmp_dir / f"scene_{idx:02d}.wav"
     clip_path = tmp_dir / f"scene_{idx:02d}.mp4"
@@ -211,7 +187,7 @@ def build_scene_clip(
             raise FileNotFoundError(f"Scene {idx} audio not found: {src_audio}")
     elif tts_engine == "edge":
         src_audio = tmp_dir / f"scene_{idx:02d}.mp3"
-        asyncio.run(generate_edge_tts(narration, voice or "en-US-BrianNeural", edge_rate, src_audio))
+        asyncio.run(generate_edge_tts(narration, voice or "en-US-AndrewMultilingualNeural", edge_rate, src_audio))
     else:
         src_audio = tmp_dir / f"scene_{idx:02d}.aiff"
         say_cmd = ["say", "-r", str(rate), "-o", str(src_audio)]
@@ -226,19 +202,45 @@ def build_scene_clip(
     if duration <= 0.3:
         raise RuntimeError(f"Scene {idx} audio duration too short ({duration}s).")
 
-    frames = max(1, int(duration * fps))
-    vf = f"zoompan=z='min(zoom+0.0005,1.06)':d={frames}:s={W}x{H}:fps={fps}"
+    if scene.get("video"):
+        video_path = Path(scene["video"]).expanduser().resolve()
+        if not video_path.exists():
+            raise FileNotFoundError(f"Scene {idx} video not found: {video_path}")
+        sub_png = tmp_dir / f"sub_{idx:02d}.png"
+        render_subtitle_overlay(caption, sub_png)
+        run([
+            "ffmpeg", "-y",
+            "-stream_loop", "-1", "-t", f"{duration:.3f}", "-i", str(video_path),
+            "-i", str(sub_png),
+            "-i", str(wav_path),
+            "-filter_complex",
+            f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={fps}[bg];"
+            f"[bg][1:v]overlay=0:0[vout]",
+            "-map", "[vout]", "-map", "2:a",
+            "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
+            "-c:a", "pcm_s16le",
+            "-shortest",
+            str(clip_path),
+        ])
+    else:
+        image_path = Path(scene["image"]).expanduser().resolve()
+        if not image_path.exists():
+            raise FileNotFoundError(f"Scene {idx} image not found: {image_path}")
+        frame_path = tmp_dir / f"frame_{idx:02d}.jpg"
+        render_captioned_frame(image_path, caption, frame_path)
+        frames = max(1, int(duration * fps))
+        vf = f"zoompan=z='min(zoom+0.0005,1.06)':d={frames}:s={W}x{H}:fps={fps}"
+        run([
+            "ffmpeg", "-y",
+            "-loop", "1", "-t", f"{duration:.3f}", "-i", str(frame_path),
+            "-i", str(wav_path),
+            "-vf", vf,
+            "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
+            "-c:a", "pcm_s16le",
+            "-shortest",
+            str(clip_path),
+        ])
 
-    run([
-        "ffmpeg", "-y",
-        "-loop", "1", "-t", f"{duration:.3f}", "-i", str(frame_path),
-        "-i", str(wav_path),
-        "-vf", vf,
-        "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
-        "-c:a", "pcm_s16le",
-        "-shortest",
-        str(clip_path),
-    ])
     return clip_path
 
 
@@ -254,25 +256,34 @@ def build_reel(config_path: Path, output_path: Path | None = None) -> Path:
     out = output_path or (script_dir / "reels_queue" / f"{cfg['output_name']}.mp4")
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    brand = cfg.get("brand", "GolegitTech  •  AI & Tech")
     tts_engine = cfg.get("tts_engine", "edge")
     voice = cfg.get("voice", "en-US-AndrewMultilingualNeural")
     rate = int(cfg.get("rate", 185))
     edge_rate = cfg.get("edge_rate", "+0%")
     add_ambient_bed = bool(cfg.get("ambient_bed", True))
 
+    def resolve_asset(rel_or_abs: str) -> str:
+        p = Path(rel_or_abs)
+        if p.is_absolute():
+            return str(p)
+        cand = (base_dir / p).resolve()
+        return str(cand if cand.exists() else (script_dir / p).resolve())
+
+    host_pip_path: Path | None = None
+    if cfg.get("host_pip"):
+        cand_pip = Path(resolve_asset(cfg["host_pip"]))
+        if cand_pip.exists():
+            host_pip_path = cand_pip
+
     with tempfile.TemporaryDirectory(prefix="reel_build_") as tmp:
         tmp_dir = Path(tmp)
         clips = []
         for idx, scene in enumerate(cfg["scenes"], start=1):
             sc = dict(scene)
-            for key in ("image", "audio"):
-                if sc.get(key) and not Path(sc[key]).is_absolute():
-                    cand = (base_dir / sc[key]).resolve()
-                    if not cand.exists():
-                        cand = (script_dir / sc[key]).resolve()
-                    sc[key] = str(cand)
-            clips.append(build_scene_clip(sc, idx, tmp_dir, brand, tts_engine, voice, rate, edge_rate))
+            for key in ("image", "video", "audio"):
+                if sc.get(key):
+                    sc[key] = resolve_asset(sc[key])
+            clips.append(build_scene_clip(sc, idx, tmp_dir, tts_engine, voice, rate, edge_rate))
 
         concat_file = tmp_dir / "concat.txt"
         concat_file.write_text(
@@ -289,38 +300,52 @@ def build_reel(config_path: Path, output_path: Path | None = None) -> Path:
         ])
 
         total_dur = get_duration(raw_merged)
+        bed_wav = tmp_dir / "ambient_bed.wav"
         if add_ambient_bed:
-            bed_wav = tmp_dir / "ambient_bed.wav"
             generate_ambient_bed(total_dur, bed_wav)
-            run([
-                "ffmpeg", "-y",
-                "-i", str(raw_merged),
-                "-i", str(bed_wav),
-                "-filter_complex",
-                "[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=2,loudnorm=I=-14:TP=-1.5:LRA=7[aout]",
-                "-map", "0:v", "-map", "[aout]",
-                "-c:v", "copy",
-                "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
-                "-shortest",
-                "-movflags", "+faststart",
-                str(out),
-            ])
+
+        # Build final filter_complex for optional PiP host + audio mastering
+        inputs = ["-i", str(raw_merged)]
+        filter_parts = []
+        v_label = "[0:v]"
+        a_label = "[0:a]"
+        next_idx = 1
+
+        if host_pip_path:
+            inputs.extend(["-stream_loop", "-1", "-t", f"{total_dur:.3f}", "-i", str(host_pip_path)])
+            pip_idx = next_idx
+            next_idx += 1
+            filter_parts.append(
+                f"[{pip_idx}:v]scale=280:210:force_original_aspect_ratio=increase,crop=280:210,fps=30[pip];"
+                f"{v_label}[pip]overlay=W-310:90[vout]"
+            )
+            v_label = "[vout]"
+
+        if add_ambient_bed:
+            inputs.extend(["-i", str(bed_wav)])
+            bed_idx = next_idx
+            filter_parts.append(
+                f"{a_label}[{bed_idx}:a]amix=inputs=2:duration=first:dropout_transition=2,"
+                f"loudnorm=I=-14:TP=-1.5:LRA=7[aout]"
+            )
+            a_label = "[aout]"
         else:
-            run([
-                "ffmpeg", "-y",
-                "-i", str(raw_merged),
-                "-af", "loudnorm=I=-14:TP=-1.5:LRA=7",
-                "-c:v", "copy",
-                "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
-                "-movflags", "+faststart",
-                str(out),
-            ])
+            filter_parts.append(f"{a_label}loudnorm=I=-14:TP=-1.5:LRA=7[aout]")
+            a_label = "[aout]"
+
+        cmd = ["ffmpeg", "-y", *inputs, "-filter_complex", ";".join(filter_parts), "-map", v_label, "-map", a_label]
+        if host_pip_path:
+            cmd.extend(["-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p"])
+        else:
+            cmd.extend(["-c:v", "copy"])
+        cmd.extend(["-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-shortest", "-movflags", "+faststart", str(out)])
+        run(cmd)
 
     return out
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build a 9:16 educational Reel/Short .mp4.")
+    parser = argparse.ArgumentParser(description="Build a 9:16 educational video .mp4.")
     parser.add_argument("config", type=Path, help="Path to reel JSON config")
     parser.add_argument("-o", "--output", type=Path, default=None, help="Output .mp4 path")
     args = parser.parse_args()

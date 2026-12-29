@@ -388,8 +388,13 @@ def generate_episode(show_key: str) -> tuple[Path, dict]:
             script = fallback_trendy_ai(ep_num, items)
 
     images = pick_images(show_key, len(script["scenes"]), ep_num)
-    for scene, img in zip(script["scenes"], images):
-        scene["image"] = img
+    clip_dir = BASE_DIR / "clips_library"
+    clips = sorted(clip_dir.glob("*.mp4")) if clip_dir.exists() else []
+    for idx, (scene, img) in enumerate(zip(script["scenes"], images)):
+        if clips:
+            scene["video"] = str(clips[(ep_num + idx) % len(clips)].relative_to(BASE_DIR))
+        else:
+            scene["image"] = img
 
     out_name = f"{show_key}_ep_{ep_num:03d}_{today}"
     brand_pill = show["brand_pill"]
@@ -410,6 +415,8 @@ def generate_episode(show_key: str) -> tuple[Path, dict]:
         "ambient_bed": True,
         "scenes": script["scenes"],
     }
+    if (BASE_DIR / "assets" / "host_pip.mp4").exists():
+        reel_cfg["host_pip"] = "assets/host_pip.mp4"
 
     ep_dir = BASE_DIR / "generated_episodes"
     ep_dir.mkdir(parents=True, exist_ok=True)
