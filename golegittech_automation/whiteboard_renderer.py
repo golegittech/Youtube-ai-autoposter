@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Render a 1080x1920 (9:16) whiteboard animation with real-time hand-drawn diagrams + text."""
+"""Render a 1080x1920 (9:16) InstaDoodle-style whiteboard animation with dynamic 1-3 word captions."""
 
 from __future__ import annotations
 
 import math
 import subprocess
-import textwrap
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -14,23 +13,31 @@ from PIL import Image, ImageDraw, ImageFont
 W, H = 1080, 1920
 HAND_TIP = (133, 194)
 
-INK_DARK = (30, 41, 59)
-INK_BLUE = (2, 132, 199)
-INK_GREEN = (22, 163, 74)
-INK_AMBER = (217, 119, 6)
-INK_PURPLE = (124, 58, 237)
+BLACK = (15, 15, 15)
+PURPLE = (122, 66, 244)
+NEON_GREEN = (43, 255, 43)
+WARM_YELLOW = (255, 212, 38)
+WHITE = (255, 255, 255)
 
 
-def load_handwriting_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    """Load a clean, legible marker/handwriting-friendly font on macOS or Linux."""
-    candidates = [
-        "/System/Library/Fonts/Supplemental/ChalkboardSE.ttc",
-        "/System/Library/Fonts/Supplemental/Comic Sans MS Bold.ttf",
-        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-        "/System/Library/Fonts/Helvetica.ttc",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-    ]
+def load_font(size: int, style: str = "caption") -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    """Load a heavy display font for captions or marker font for whiteboard labels."""
+    if style == "hand":
+        candidates = [
+            "/System/Library/Fonts/Supplemental/ChalkboardSE.ttc",
+            "/System/Library/Fonts/Supplemental/Comic Sans MS Bold.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+        ]
+    else:
+        candidates = [
+            "/System/Library/Fonts/Supplemental/Arial Black.ttf",
+            "/System/Library/Fonts/Supplemental/Impact.ttf",
+            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+            "/System/Library/Fonts/Helvetica.ttc",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        ]
     for path in candidates:
         if Path(path).exists():
             try:
@@ -40,202 +47,261 @@ def load_handwriting_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.Image
     return ImageFont.load_default()
 
 
-def create_whiteboard_bg(brand: str) -> Image.Image:
-    """Create a warm studio whiteboard background with subtle dot grid and show header."""
-    bg = Image.new("RGB", (W, H), (250, 248, 242))
-    draw = ImageDraw.Draw(bg)
-
-    for y in range(210, H - 100, 48):
-        for x in range(60, W - 40, 48):
-            draw.ellipse([x - 2, y - 2, x + 2, y + 2], fill=(224, 220, 210))
-
-    draw.rectangle([0, 0, W, 16], fill=INK_BLUE)
-    if brand:
-        h_font = load_handwriting_font(36)
-        draw.text((72, 76), brand, font=h_font, fill=INK_BLUE)
-        draw.line([(72, 144), (W - 72, 144)], fill=(203, 213, 225), width=4)
-
-    return bg
-
-
-def pick_diagram_type(text: str, explicit: str | None = None) -> str:
-    """Pick the best visual diagram type for a scene based on explicit tag or keywords."""
+def pick_doodle_kind(text: str, explicit: str | None = None) -> str:
+    """Choose a doodle illustration matching the scene narration."""
     if explicit:
         return explicit
     t = text.lower()
-    if any(k in t for k in ("if ", "else", "decision", "choose", "guardrail", "check", "rule")):
-        return "decision_tree"
-    if any(k in t for k in ("loop", "repeat", "cycle", "retry", "every day", "streak")):
-        return "loop_cycle"
-    if any(k in t for k in ("box", "variable", "memory", "store", "label", "age =")):
-        return "boxes_variables"
-    if any(k in t for k in ("table", "data", "spreadsheet", "rows", "numbers", "compare", "sales")):
-        return "table_data"
-    if any(k in t for k in ("opportunity", "job", "scholarship", "fellowship", "apply", "grow", "follow", "save")):
-        return "rocket_growth"
-    if any(k in t for k in ("recipe", "step", "workflow", "pipeline", "function", "tool", "connect")):
-        return "flowchart"
-    if any(k in t for k in ("think", "imagine", "analogy", "tip", "secret", "example", "like a")):
-        return "lightbulb_idea"
-    return "brain_network"
+    if any(k in t for k in ("confus", "complicat", "hard", "jargon", "translate", "simple", "easy")):
+        return "complicated_to_easy"
+    if any(k in t for k in ("imagine", "think", "wonder", "why", "question", "beginner")):
+        return "thinking_person"
+    if any(k in t for k in ("code", "python", "script", "laptop", "terminal", "colab", "build")):
+        return "laptop_code"
+    if any(k in t for k in ("opportunity", "job", "scholarship", "fellowship", "apply", "grow", "follow", "launch")):
+        return "rocket_launch"
+    if any(k in t for k in ("step", "list", "check", "practice", "habit", "rule", "done")):
+        return "checklist_steps"
+    if any(k in t for k in ("ai", "brain", "model", "agent", "neural", "smart")):
+        return "brain_nodes"
+    if any(k in t for k in ("tip", "secret", "idea", "analogy", "trick", "example")):
+        return "idea_lightbulb"
+    return "smiling_presenter"
 
 
-def rect_strokes(x0: int, y0: int, x1: int, y1: int, color: tuple[int, int, int], width: int = 7) -> list[dict]:
-    """Return 4 line strokes forming a rectangle."""
-    return [
-        {"type": "line", "pts": (x0, y0, x1, y0), "color": color, "width": width},
-        {"type": "line", "pts": (x1, y0, x1, y1), "color": color, "width": width},
-        {"type": "line", "pts": (x1, y1, x0, y1), "color": color, "width": width},
-        {"type": "line", "pts": (x0, y1, x0, y0), "color": color, "width": width},
-    ]
+def extract_keyword(text: str) -> str:
+    """Pick 1 short punchy keyword from narration to hand-write on the board."""
+    stop = {"about", "there", "their", "these", "those", "which", "where", "would", "could", "should", "actually", "really", "every", "thing", "people"}
+    words = [w.strip(".,!?;:'\"()") for w in text.split()]
+    candidates = [w for w in words if len(w) >= 4 and w.lower() not in stop and w.isalpha()]
+    return (candidates[0] if candidates else "AI").lower()
 
 
-def arrow_strokes(x0: int, y0: int, x1: int, y1: int, color: tuple[int, int, int], width: int = 7) -> list[dict]:
-    """Return shaft + arrowhead strokes."""
+def _arc_pts(cx: int, cy: int, rx: int, ry: int, start_deg: float, end_deg: float, steps: int = 12) -> list[dict]:
+    """Approximate an arc with smooth polyline strokes for progressive drawing."""
+    out = []
+    pts = []
+    for i in range(steps + 1):
+        a = math.radians(start_deg + (end_deg - start_deg) * (i / steps))
+        pts.append((int(cx + rx * math.cos(a)), int(cy + ry * math.sin(a))))
+    for i in range(steps):
+        out.append({"type": "line", "pts": (*pts[i], *pts[i + 1]), "color": BLACK, "width": 8})
+    return out
+
+
+def _arrow(x0: int, y0: int, x1: int, y1: int, color: tuple[int, int, int] = BLACK, width: int = 8) -> list[dict]:
     ang = math.atan2(y1 - y0, x1 - x0)
-    head = 24
-    a1 = ang + math.pi * 0.8
-    a2 = ang - math.pi * 0.8
+    h = 26
     return [
         {"type": "line", "pts": (x0, y0, x1, y1), "color": color, "width": width},
-        {"type": "line", "pts": (x1, y1, int(x1 + head * math.cos(a1)), int(y1 + head * math.sin(a1))), "color": color, "width": width},
-        {"type": "line", "pts": (x1, y1, int(x1 + head * math.cos(a2)), int(y1 + head * math.sin(a2))), "color": color, "width": width},
+        {"type": "line", "pts": (x1, y1, int(x1 + h * math.cos(ang + 2.5)), int(y1 + h * math.sin(ang + 2.5))), "color": color, "width": width},
+        {"type": "line", "pts": (x1, y1, int(x1 + h * math.cos(ang - 2.5)), int(y1 + h * math.sin(ang - 2.5))), "color": color, "width": width},
     ]
 
 
-def build_diagram_strokes(kind: str) -> list[dict]:
-    """Generate ordered hand-drawn diagram strokes inside the top zone (y: 210..800)."""
-    strokes: list[dict] = []
+def build_doodle_strokes(kind: str, keyword: str) -> list[dict]:
+    """Build clean 2D black-on-white vector doodle strokes + purple accent word."""
+    s: list[dict] = []
 
-    if kind == "brain_network":
-        # 3-layer neural network nodes + connections
-        layers = [
-            [(220, 340), (220, 500), (220, 660)],
-            [(540, 290), (540, 440), (540, 590), (540, 720)],
-            [(860, 410), (860, 590)],
-        ]
-        for l_idx in range(len(layers) - 1):
-            for (x0, y0) in layers[l_idx]:
-                for (x1, y1) in layers[l_idx + 1]:
-                    strokes.append({"type": "line", "pts": (x0 + 42, y0, x1 - 42, y1), "color": (148, 163, 184), "width": 4})
-        colors = [INK_BLUE, INK_PURPLE, INK_GREEN]
-        for l_idx, pts in enumerate(layers):
-            for (cx, cy) in pts:
-                strokes.append({"type": "arc", "box": (cx - 42, cy - 42, cx + 42, cy + 42), "color": colors[l_idx], "width": 8})
-        strokes.append({"type": "label", "pos": (220, 740), "text": "Input", "color": INK_BLUE})
-        strokes.append({"type": "label", "pos": (540, 775), "text": "Thinking", "color": INK_PURPLE})
-        strokes.append({"type": "label", "pos": (860, 670), "text": "Output", "color": INK_GREEN})
+    if kind == "complicated_to_easy":
+        # Angled "complicated" + zig-zag underline -> curved loop arrow -> lightbulb + purple "easy"
+        s.append({"type": "label", "pos": (270, 560), "text": "complicated", "color": BLACK, "size": 68})
+        s.extend([
+            {"type": "line", "pts": (120, 620, 190, 600), "color": BLACK, "width": 7},
+            {"type": "line", "pts": (190, 600, 260, 625), "color": BLACK, "width": 7},
+            {"type": "line", "pts": (260, 625, 340, 600), "color": BLACK, "width": 7},
+            {"type": "line", "pts": (340, 600, 420, 620), "color": BLACK, "width": 7},
+        ])
+        s.extend(_arc_pts(530, 440, 240, 160, 195, 345, steps=10))
+        s.extend(_arrow(745, 360, 770, 398, BLACK, 8))
+        # Lightbulb on right
+        s.extend(_arc_pts(790, 510, 85, 85, 130, 410, steps=12))
+        s.extend([
+            {"type": "line", "pts": (755, 590, 825, 590), "color": BLACK, "width": 8},
+            {"type": "line", "pts": (760, 615, 820, 615), "color": BLACK, "width": 8},
+            {"type": "line", "pts": (790, 395, 790, 355), "color": BLACK, "width": 7},
+            {"type": "line", "pts": (890, 460, 930, 440), "color": BLACK, "width": 7},
+            {"type": "line", "pts": (690, 460, 650, 440), "color": BLACK, "width": 7},
+        ])
+        s.append({"type": "label", "pos": (790, 720), "text": "easy", "color": PURPLE, "size": 86})
 
-    elif kind == "flowchart":
-        boxes = [(110, 410, 330, 560, "1. Input", INK_BLUE), (430, 410, 650, 560, "2. Process", INK_PURPLE), (750, 410, 970, 560, "3. Result", INK_GREEN)]
-        for idx, (x0, y0, x1, y1, lbl, col) in enumerate(boxes):
-            strokes.extend(rect_strokes(x0, y0, x1, y1, col, 8))
-            strokes.append({"type": "label", "pos": ((x0 + x1) // 2, (y0 + y1) // 2), "text": lbl, "color": col})
-            if idx < len(boxes) - 1:
-                strokes.extend(arrow_strokes(x1 + 12, 485, boxes[idx + 1][0] - 12, 485, INK_DARK, 7))
+    elif kind == "thinking_person":
+        # Cartoon thinking person (head, hair, eyes, hand on chin, shoulders, ?)
+        s.extend(_arc_pts(470, 480, 115, 125, 0, 360, steps=14))
+        s.extend(_arc_pts(430, 460, 12, 12, 0, 360, steps=6))
+        s.extend(_arc_pts(510, 460, 12, 12, 0, 360, steps=6))
+        s.append({"type": "line", "pts": (445, 535, 505, 530), "color": BLACK, "width": 7})
+        # Shoulders + arm to chin
+        s.extend(_arc_pts(470, 820, 210, 190, 195, 345, steps=10))
+        s.extend([
+            {"type": "line", "pts": (320, 740, 380, 595), "color": BLACK, "width": 9},
+            {"type": "line", "pts": (380, 595, 435, 595), "color": BLACK, "width": 9},
+        ])
+        # Question mark + purple keyword
+        s.extend(_arc_pts(740, 350, 55, 55, 180, 430, steps=8))
+        s.append({"type": "line", "pts": (740, 405, 740, 455), "color": PURPLE, "width": 10})
+        s.extend(_arc_pts(740, 485, 8, 8, 0, 360, steps=6))
+        s.append({"type": "label", "pos": (540, 920), "text": keyword, "color": PURPLE, "size": 82})
 
-    elif kind == "boxes_variables":
-        # Two labeled storage boxes
-        strokes.extend(rect_strokes(130, 360, 450, 580, INK_BLUE, 8))
-        strokes.append({"type": "label", "pos": (290, 320), "text": "Box: age", "color": INK_BLUE})
-        strokes.append({"type": "label", "pos": (290, 470), "text": "22", "color": INK_DARK})
-        strokes.extend(rect_strokes(610, 360, 950, 580, INK_PURPLE, 8))
-        strokes.append({"type": "label", "pos": (780, 320), "text": "Box: goal", "color": INK_PURPLE})
-        strokes.append({"type": "label", "pos": (780, 470), "text": "'AI Builder'", "color": INK_DARK})
-        strokes.extend(arrow_strokes(460, 470, 600, 470, INK_GREEN, 7))
+    elif kind == "laptop_code":
+        # Hand-drawn laptop screen + keyboard + </>
+        s.extend([
+            {"type": "line", "pts": (240, 380, 840, 380), "color": BLACK, "width": 9},
+            {"type": "line", "pts": (840, 380, 840, 720), "color": BLACK, "width": 9},
+            {"type": "line", "pts": (840, 720, 240, 720), "color": BLACK, "width": 9},
+            {"type": "line", "pts": (240, 720, 240, 380), "color": BLACK, "width": 9},
+            {"type": "line", "pts": (240, 720, 150, 830), "color": BLACK, "width": 9},
+            {"type": "line", "pts": (150, 830, 930, 830), "color": BLACK, "width": 9},
+            {"type": "line", "pts": (930, 830, 840, 720), "color": BLACK, "width": 9},
+        ])
+        s.append({"type": "label", "pos": (540, 540), "text": "< code />", "color": PURPLE, "size": 78})
+        s.append({"type": "label", "pos": (540, 930), "text": keyword, "color": BLACK, "size": 74})
 
-    elif kind == "decision_tree":
-        # Diamond check -> Yes / No branches
-        cx, cy = 540, 330
-        pts = [(cx, cy - 90), (cx + 130, cy), (cx, cy + 90), (cx - 130, cy)]
-        for i in range(4):
-            p0, p1 = pts[i], pts[(i + 1) % 4]
-            strokes.append({"type": "line", "pts": (p0[0], p0[1], p1[0], p1[1]), "color": INK_AMBER, "width": 8})
-        strokes.append({"type": "label", "pos": (cx, cy), "text": "If True?", "color": INK_AMBER})
-        strokes.extend(arrow_strokes(cx - 110, cy + 60, 270, 540, INK_GREEN, 7))
-        strokes.extend(rect_strokes(130, 550, 410, 680, INK_GREEN, 8))
-        strokes.append({"type": "label", "pos": (270, 615), "text": "Do Path A", "color": INK_GREEN})
-        strokes.extend(arrow_strokes(cx + 110, cy + 60, 810, 540, INK_BLUE, 7))
-        strokes.extend(rect_strokes(670, 550, 950, 680, INK_BLUE, 8))
-        strokes.append({"type": "label", "pos": (810, 615), "text": "Else Path B", "color": INK_BLUE})
+    elif kind == "rocket_launch":
+        # Doodle rocket + flame + stars
+        s.extend([
+            {"type": "line", "pts": (540, 260, 440, 450), "color": BLACK, "width": 9},
+            {"type": "line", "pts": (540, 260, 640, 450), "color": BLACK, "width": 9},
+            {"type": "line", "pts": (440, 450, 440, 680), "color": BLACK, "width": 9},
+            {"type": "line", "pts": (640, 450, 640, 680), "color": BLACK, "width": 9},
+            {"type": "line", "pts": (440, 680, 640, 680), "color": BLACK, "width": 9},
+            {"type": "line", "pts": (440, 580, 360, 690), "color": BLACK, "width": 8},
+            {"type": "line", "pts": (360, 690, 440, 680), "color": BLACK, "width": 8},
+            {"type": "line", "pts": (640, 580, 720, 690), "color": BLACK, "width": 8},
+            {"type": "line", "pts": (720, 690, 640, 680), "color": BLACK, "width": 8},
+        ])
+        s.extend(_arc_pts(540, 490, 48, 48, 0, 360, steps=10))
+        s.extend([
+            {"type": "line", "pts": (490, 690, 540, 810), "color": PURPLE, "width": 9},
+            {"type": "line", "pts": (590, 690, 540, 810), "color": PURPLE, "width": 9},
+        ])
+        s.append({"type": "label", "pos": (540, 910), "text": keyword, "color": PURPLE, "size": 82})
 
-    elif kind == "loop_cycle":
-        strokes.append({"type": "arc", "box": (360, 290, 720, 650), "color": INK_BLUE, "width": 9})
-        strokes.extend(arrow_strokes(690, 420, 720, 470, INK_BLUE, 8))
-        strokes.extend(arrow_strokes(390, 520, 360, 470, INK_GREEN, 8))
-        strokes.append({"type": "label", "pos": (540, 470), "text": "Repeat & Check", "color": INK_DARK})
-        strokes.append({"type": "label", "pos": (540, 710), "text": "Fast • Zero Typos", "color": INK_PURPLE})
+    elif kind == "checklist_steps":
+        # Drawn clipboard / papers stack with checkmarks
+        s.extend([
+            {"type": "line", "pts": (270, 310, 810, 310), "color": BLACK, "width": 9},
+            {"type": "line", "pts": (810, 310, 810, 820), "color": BLACK, "width": 9},
+            {"type": "line", "pts": (810, 820, 270, 820), "color": BLACK, "width": 9},
+            {"type": "line", "pts": (270, 820, 270, 310), "color": BLACK, "width": 9},
+        ])
+        for row_y in (430, 565, 700):
+            s.extend([
+                {"type": "line", "pts": (330, row_y, 360, row_y + 30), "color": PURPLE, "width": 9},
+                {"type": "line", "pts": (360, row_y + 30, 415, row_y - 25), "color": PURPLE, "width": 9},
+                {"type": "line", "pts": (455, row_y + 5, 740, row_y + 5), "color": BLACK, "width": 8},
+            ])
+        s.append({"type": "label", "pos": (540, 910), "text": keyword, "color": PURPLE, "size": 82})
 
-    elif kind == "table_data":
-        # 3x3 hand-drawn data table + magnifying circle
-        strokes.extend(rect_strokes(160, 280, 900, 680, INK_DARK, 8))
-        strokes.append({"type": "line", "pts": (160, 390, 900, 390), "color": INK_BLUE, "width": 7})
-        strokes.append({"type": "line", "pts": (160, 535, 900, 535), "color": (148, 163, 184), "width": 5})
-        strokes.append({"type": "line", "pts": (410, 280, 410, 680), "color": (148, 163, 184), "width": 5})
-        strokes.append({"type": "line", "pts": (660, 280, 660, 680), "color": (148, 163, 184), "width": 5})
-        strokes.append({"type": "label", "pos": (285, 335), "text": "Item", "color": INK_BLUE})
-        strokes.append({"type": "label", "pos": (535, 335), "text": "Value", "color": INK_BLUE})
-        strokes.append({"type": "label", "pos": (780, 335), "text": "Trend", "color": INK_BLUE})
-        strokes.append({"type": "arc", "box": (720, 520, 880, 680), "color": INK_AMBER, "width": 9})
-        strokes.append({"type": "line", "pts": (860, 660, 950, 750), "color": INK_AMBER, "width": 11})
+    elif kind == "brain_nodes":
+        # Doodle cloud/brain + internal neural nodes
+        s.extend(_arc_pts(420, 470, 140, 140, 90, 290, steps=10))
+        s.extend(_arc_pts(660, 470, 140, 140, -110, 90, steps=10))
+        s.extend(_arc_pts(540, 380, 120, 95, 190, 350, steps=8))
+        s.append({"type": "line", "pts": (420, 610, 660, 610), "color": BLACK, "width": 8})
+        nodes = [(430, 470), (540, 410), (650, 470), (540, 530)]
+        for i in range(len(nodes)):
+            n0, n1 = nodes[i], nodes[(i + 1) % len(nodes)]
+            s.append({"type": "line", "pts": (*n0, *n1), "color": PURPLE, "width": 6})
+        for nx, ny in nodes:
+            s.extend(_arc_pts(nx, ny, 22, 22, 0, 360, steps=6))
+        s.append({"type": "label", "pos": (540, 740), "text": keyword, "color": PURPLE, "size": 84})
 
-    elif kind == "rocket_growth":
-        # Rising bars + upward growth arrow
-        bars = [(180, 600, 290, 710), (350, 510, 460, 710), (520, 410, 630, 710), (690, 290, 800, 710)]
-        cols = [INK_BLUE, INK_BLUE, INK_PURPLE, INK_GREEN]
-        for (x0, y0, x1, y1), col in zip(bars, cols):
-            strokes.extend(rect_strokes(x0, y0, x1, y1, col, 7))
-        strokes.extend(arrow_strokes(190, 560, 850, 240, INK_AMBER, 9))
-        strokes.append({"type": "label", "pos": (540, 760), "text": "Level Up Daily", "color": INK_GREEN})
+    elif kind == "idea_lightbulb":
+        s.extend(_arc_pts(540, 480, 130, 130, 130, 410, steps=14))
+        s.extend([
+            {"type": "line", "pts": (480, 595, 600, 595), "color": BLACK, "width": 9},
+            {"type": "line", "pts": (485, 630, 595, 630), "color": BLACK, "width": 9},
+            {"type": "line", "pts": (495, 665, 585, 665), "color": BLACK, "width": 9},
+            {"type": "line", "pts": (540, 300, 540, 235), "color": PURPLE, "width": 8},
+            {"type": "line", "pts": (375, 365, 320, 320), "color": PURPLE, "width": 8},
+            {"type": "line", "pts": (705, 365, 760, 320), "color": PURPLE, "width": 8},
+            {"type": "line", "pts": (350, 480, 280, 480), "color": PURPLE, "width": 8},
+            {"type": "line", "pts": (730, 480, 800, 480), "color": PURPLE, "width": 8},
+        ])
+        s.append({"type": "label", "pos": (540, 780), "text": keyword, "color": PURPLE, "size": 86})
 
-    else:  # lightbulb_idea
-        strokes.append({"type": "arc", "box": (410, 270, 670, 530), "color": INK_AMBER, "width": 9})
-        strokes.extend(rect_strokes(475, 530, 605, 620, INK_DARK, 7))
-        strokes.append({"type": "line", "pts": (485, 650, 595, 650), "color": INK_DARK, "width": 8})
-        rays = [(540, 235, 540, 190), (365, 320, 315, 285), (715, 320, 765, 285), (355, 450, 295, 450), (725, 450, 785, 450)]
-        for r in rays:
-            strokes.append({"type": "line", "pts": r, "color": INK_AMBER, "width": 7})
-        strokes.append({"type": "label", "pos": (540, 400), "text": "Key Idea!", "color": INK_BLUE})
+    else:  # smiling_presenter
+        # Smiling line-art presenter behind stack of papers (like InstaDoodle 0:10-0:14)
+        s.extend(_arc_pts(540, 420, 110, 120, 0, 360, steps=14))
+        s.extend(_arc_pts(500, 405, 11, 11, 0, 360, steps=6))
+        s.extend(_arc_pts(580, 405, 11, 11, 0, 360, steps=6))
+        s.extend(_arc_pts(540, 455, 45, 28, 15, 165, steps=6))
+        s.extend(_arc_pts(540, 730, 210, 175, 195, 345, steps=10))
+        # Stack of papers at bottom of doodle
+        s.extend([
+            {"type": "line", "pts": (220, 770, 860, 770), "color": BLACK, "width": 8},
+            {"type": "line", "pts": (240, 805, 840, 805), "color": BLACK, "width": 7},
+            {"type": "line", "pts": (260, 840, 820, 840), "color": BLACK, "width": 7},
+        ])
+        s.append({"type": "label", "pos": (540, 930), "text": keyword, "color": PURPLE, "size": 82})
 
-    return strokes
+    return s
 
 
-def draw_partial_stroke(
-    draw: ImageDraw.ImageDraw,
-    stroke: dict,
-    frac: float,
-    label_font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
-) -> tuple[int, int]:
-    """Draw a fraction (0..1) of one stroke and return the current pen-tip (x, y)."""
-    stype = stroke["type"]
-    color = stroke["color"]
-    width = stroke.get("width", 7)
-
-    if stype == "line":
+def draw_stroke(draw: ImageDraw.ImageDraw, stroke: dict, frac: float, hand_font_cache: dict) -> tuple[int, int]:
+    """Draw fraction (0..1) of a stroke and return pen-tip (x, y)."""
+    if stroke["type"] == "line":
         x0, y0, x1, y1 = stroke["pts"]
         cx = int(round(x0 + (x1 - x0) * frac))
         cy = int(round(y0 + (y1 - y0) * frac))
-        draw.line([(x0, y0), (cx, cy)], fill=color, width=width)
+        draw.line([(x0, y0), (cx, cy)], fill=stroke["color"], width=stroke.get("width", 8))
         return cx, cy
 
-    if stype == "arc":
-        x0, y0, x1, y1 = stroke["box"]
-        end_deg = -90 + 360 * frac
-        draw.arc([x0, y0, x1, y1], start=-90, end=end_deg, fill=color, width=width)
-        rad = math.radians(end_deg)
-        rx, ry = (x1 - x0) / 2, (y1 - y0) / 2
-        cx = int(round((x0 + x1) / 2 + rx * math.cos(rad)))
-        cy = int(round((y0 + y1) / 2 + ry * math.sin(rad)))
-        return cx, cy
-
-    # label
+    sz = stroke.get("size", 76)
+    if sz not in hand_font_cache:
+        hand_font_cache[sz] = load_font(sz, style="hand")
+    fnt = hand_font_cache[sz]
     px, py = stroke["pos"]
     txt = stroke["text"]
-    chars = max(1, int(round(len(txt) * frac)))
-    sub = txt[:chars]
-    draw.text((px, py), sub, font=label_font, fill=color, anchor="mm")
-    bbox = draw.textbbox((px, py), sub, font=label_font, anchor="mm")
-    return bbox[2] + 4, py + 12
+    sub = txt[: max(1, int(round(len(txt) * frac)))]
+    draw.text((px, py), sub, font=fnt, fill=stroke["color"], anchor="mm")
+    bbox = draw.textbbox((px, py), sub, font=fnt, anchor="mm")
+    return bbox[2] + 4, py + 14
+
+
+def split_caption_chunks(narration: str) -> list[tuple[str, int]]:
+    """Split narration into punchy 1-3 word ALL-CAPS chunks with the index of the highlighted word."""
+    words = [w.upper() for w in narration.strip().split()]
+    chunks: list[tuple[str, int]] = []
+    i = 0
+    while i < len(words):
+        step = 2 if (i % 4 == 0 and i + 2 <= len(words)) else min(3, len(words) - i)
+        grp = words[i : i + step]
+        # Highlight the longest meaningful word in the chunk
+        hl_idx = max(range(len(grp)), key=lambda idx: len(grp[idx].strip(".,!?")))
+        chunks.append((" ".join(grp), hl_idx))
+        i += step
+    return chunks or [("GO LEGIT TECH", 0)]
+
+
+def draw_dynamic_caption(frame: Image.Image, chunk_text: str, hl_idx: int, cap_font: ImageFont.FreeTypeFont) -> None:
+    """Draw bold ALL-CAPS bottom-center caption with thick black outline + neon green/yellow highlight."""
+    draw = ImageDraw.Draw(frame)
+    words = chunk_text.split()
+    space_w = draw.textbbox((0, 0), " ", font=cap_font)[2]
+    word_widths = [draw.textbbox((0, 0), w, font=cap_font)[2] for w in words]
+    total_w = sum(word_widths) + space_w * max(0, len(words) - 1)
+
+    # Wrap to 2 lines if wider than safe width
+    y_base = int(H * 0.77)
+    if total_w > W - 120 and len(words) > 1:
+        mid = len(words) // 2
+        lines = [(words[:mid], 0), (words[mid:], mid)]
+    else:
+        lines = [(words, 0)]
+
+    for line_idx, (line_words, offset) in enumerate(lines):
+        lw = sum(draw.textbbox((0, 0), w, font=cap_font)[2] for w in line_words) + space_w * max(0, len(line_words) - 1)
+        x = (W - lw) // 2
+        y = y_base + line_idx * 86
+        for wi, w in enumerate(line_words):
+            is_hl = (offset + wi) == hl_idx
+            fill = NEON_GREEN if (is_hl and line_idx == 0) else (WARM_YELLOW if is_hl else WHITE)
+            # Tight drop shadow + thick black stroke
+            draw.text((x + 5, y + 6), w, font=cap_font, fill=BLACK)
+            draw.text((x, y), w, font=cap_font, fill=fill, stroke_width=8, stroke_fill=BLACK)
+            x += draw.textbbox((0, 0), w, font=cap_font)[2] + space_w
 
 
 def render_whiteboard_scene(
@@ -248,34 +314,20 @@ def render_whiteboard_scene(
     diagram_kind: str | None = None,
     fps: int = 24,
 ) -> None:
-    """Pipe progressive hand-drawn diagram + hand-written text frames into ffmpeg."""
-    bg = create_whiteboard_bg(brand)
+    """Render InstaDoodle-style pure-white doodle animation + dynamic 1-3 word captions."""
+    bg = Image.new("RGB", (W, H), WHITE)
     hand = Image.open(hand_path).convert("RGBA") if hand_path.exists() else None
 
-    kind = pick_diagram_type(text, diagram_kind)
-    strokes = build_diagram_strokes(kind)
-    label_font = load_handwriting_font(38)
+    kind = pick_doodle_kind(text, diagram_kind)
+    keyword = extract_keyword(text)
+    strokes = build_doodle_strokes(kind, keyword)
+    hand_font_cache: dict = {}
+    cap_font = load_font(64, style="caption")
+    chunks = split_caption_chunks(text)
 
-    font = load_handwriting_font(50)
-    lines = textwrap.wrap(text.strip(), width=26) or [" "]
-    line_height = 74
-    start_x = 84
-    start_y = 870
-
-    # Precompute cumulative character positions in the bottom half
-    char_positions: list[tuple[int, int, int, int]] = []
-    probe_draw = ImageDraw.Draw(bg)
-    for li, line in enumerate(lines):
-        y_pos = start_y + li * line_height
-        for ci in range(1, len(line) + 1):
-            bbox = probe_draw.textbbox((start_x, y_pos), line[:ci], font=font)
-            char_positions.append((li, ci, bbox[2] + 4, y_pos + 40))
-
-    total_chars = max(1, len(char_positions))
     total_strokes = max(1, len(strokes))
     total_frames = max(1, int(round(duration * fps)))
-    diagram_end = max(1, int(total_frames * 0.42))
-    text_end = max(diagram_end + 1, int(total_frames * 0.90))
+    draw_end = max(1, int(total_frames * 0.72))
 
     cmd = [
         "ffmpeg", "-y",
@@ -298,42 +350,37 @@ def render_whiteboard_scene(
         for f in range(total_frames):
             frame = bg.copy()
             draw = ImageDraw.Draw(frame)
-            tip_x, tip_y = W + 200, H + 200
-            show_hand = f < text_end
 
-            if f < diagram_end:
-                d_prog = min(1.0, f / max(1, diagram_end - 1))
-                exact_s = d_prog * total_strokes
-                full_s = int(exact_s)
-                for s in strokes[:full_s]:
-                    draw_partial_stroke(draw, s, 1.0, label_font)
-                if full_s < total_strokes:
-                    part_frac = max(0.08, exact_s - full_s)
-                    tip_x, tip_y = draw_partial_stroke(draw, strokes[full_s], part_frac, label_font)
-                else:
-                    tip_x, tip_y = draw_partial_stroke(draw, strokes[-1], 1.0, label_font)
-            else:
-                # Draw complete diagram
-                for s in strokes:
-                    draw_partial_stroke(draw, s, 1.0, label_font)
+            # Progressive doodle drawing
+            d_prog = min(1.0, f / max(1, draw_end - 1))
+            exact_s = d_prog * total_strokes
+            full_s = int(exact_s)
+            for st in strokes[:full_s]:
+                draw_stroke(draw, st, 1.0, hand_font_cache)
 
-                # Progressively write bottom text
-                t_prog = min(1.0, (f - diagram_end) / max(1, text_end - diagram_end - 1))
-                chars_shown = max(1, int(round(t_prog * total_chars)))
-                li_cur, ci_cur, tip_x, tip_y = char_positions[min(chars_shown - 1, total_chars - 1)]
+            tip_x, tip_y = W + 300, H + 300
+            if f < draw_end and full_s < total_strokes:
+                part_frac = max(0.08, exact_s - full_s)
+                tip_x, tip_y = draw_stroke(draw, strokes[full_s], part_frac, hand_font_cache)
 
-                for li in range(li_cur):
-                    color = INK_BLUE if li == 0 else INK_DARK
-                    draw.text((start_x, start_y + li * line_height), lines[li], font=font, fill=color)
-                cur_color = INK_BLUE if li_cur == 0 else INK_DARK
-                draw.text((start_x, start_y + li_cur * line_height), lines[li_cur][:ci_cur], font=font, fill=cur_color)
-
-            if hand is not None and show_hand:
+            # Overlay photorealistic marker hand while drawing (exits when finished)
+            if hand is not None and f < draw_end:
                 bob_y = int(round(4 * math.sin(f * 0.9)))
                 bob_x = int(round(3 * math.cos(f * 0.7)))
                 frame_rgba = frame.convert("RGBA")
                 frame_rgba.paste(hand, (tip_x - HAND_TIP[0] + bob_x, tip_y - HAND_TIP[1] + bob_y), hand)
                 frame = frame_rgba.convert("RGB")
+
+            # Dynamic 1-3 word highlighted caption synced across scene duration
+            chunk_idx = min(len(chunks) - 1, int((f / total_frames) * len(chunks)))
+            chunk_text, hl_idx = chunks[chunk_idx]
+            draw_dynamic_caption(frame, chunk_text, hl_idx, cap_font)
+
+            # Subtle purple radial-style dissolve on last 3 frames
+            if total_frames - f <= 3:
+                tint = Image.new("RGB", (W, H), PURPLE)
+                alpha = 0.15 * (4 - (total_frames - f))
+                frame = Image.blend(frame, tint, alpha)
 
             proc.stdin.write(frame.tobytes())
 
