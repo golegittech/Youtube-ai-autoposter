@@ -8,6 +8,7 @@ import html
 import json
 import os
 import re
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
@@ -195,6 +196,42 @@ def call_gemini_script(prompt: str) -> dict | None:
         return json.loads(text)
     except Exception:
         return None
+
+
+def fetch_doodle_sketch(visual_prompt: str, out_path: Path) -> Path | None:
+    """Download a free illustration for the exact spoken subject (best-effort, $0/month)."""
+    clean_q = re.sub(r"[^a-zA-Z0-9 ,'-]+", " ", visual_prompt).strip()[:120]
+    if not clean_q:
+        return None
+    full_prompt = f"simple minimalist illustration of {clean_q} isolated on pure white background, no text"
+    url = (
+        "https://image.pollinations.ai/prompt/"
+        + urllib.parse.quote(full_prompt)
+        + "?width=768&height=768&nologo=true"
+    )
+    try:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        req = urllib.request.Request(url, headers={"User-Agent": "GolegitTechBot/1.0"})
+        with urllib.request.urlopen(req, timeout=22) as resp:
+            data = resp.read()
+        if len(data) > 5000:
+            out_path.write_bytes(data)
+            return out_path
+    except Exception:
+        return None
+    return None
+
+
+def derive_visual_prompt(scene: dict) -> str:
+    """Return an explicit visual_prompt or extract a concrete visual subject from narration."""
+    if scene.get("visual_prompt"):
+        return str(scene["visual_prompt"])
+    text = scene.get("narration", "")
+    # Pull concrete noun phrases / first clause as visual subject
+    words = [w.strip(".,!?;:'\"()") for w in text.split()]
+    stop = {"hey", "welcome", "back", "today", "every", "night", "morning", "let's", "about", "there", "their", "these", "those", "which", "where", "would", "could", "should", "actually", "really", "imagine", "think", "here", "what", "that", "this", "with", "from", "your", "into", "just"}
+    kept = [w for w in words if len(w) > 3 and w.lower() not in stop]
+    return " ".join(kept[:6]) or "artificial intelligence concept"
 
 
 def pick_images(show_key: str, count: int, ep_num: int) -> list[str]:
@@ -431,7 +468,7 @@ def generate_episode(show_key: str) -> tuple[Path, dict]:
         f"- Structure: Relatable hook -> Plain-English explanation + analogy -> Concrete example -> Practical takeaway/action for today -> Friendly CTA.\n"
         f"- Include exact places/links in the description where viewers can find full details or apply.\n"
         f"Return JSON with keys: title (max 85 chars, include #Shorts), description (include full details/sources and hashtags {show['hashtags']}), "
-        f"and scenes (array of 9-11 objects, each with 'narration' and short mobile-friendly 'caption' under 60 chars)."
+        f"and scenes (array of 9-11 objects, each with 'narration', short 'caption' under 60 chars, and 'visual_prompt' describing the exact concrete object/scene to doodle, e.g. 'a plate of jollof rice' or 'a student opening a laptop')."
     )
     script = call_gemini_script(gemini_prompt)
 
@@ -443,16 +480,20 @@ def generate_episode(show_key: str) -> tuple[Path, dict]:
         else:
             script = fallback_trendy_ai(ep_num, items)
 
+    out_name = f"{show_key}_ep_{ep_num:03d}_{today}"
+    sketch_dir = BASE_DIR / "generated_episodes" / "sketches"
     images = pick_images(show_key, len(script["scenes"]), ep_num)
     clip_dir = BASE_DIR / "clips_library"
     clips = sorted(clip_dir.glob("*.mp4")) if clip_dir.exists() else []
-    for idx, (scene, img) in enumerate(zip(script["scenes"], images)):
+    for idx, (scene, img) in enumerate(zip(script["scenes"], images), start=1):
+        vprompt = derive_visual_prompt(scene)
+        sketch_file = fetch_doodle_sketch(vprompt, sketch_dir / f"{out_name}_s{idx:02d}.jpg")
+        if sketch_file:
+            scene["sketch_image"] = str(sketch_file.relative_to(BASE_DIR))
         if clips:
             scene["video"] = str(clips[(ep_num + idx) % len(clips)].relative_to(BASE_DIR))
         else:
             scene["image"] = img
-
-    out_name = f"{show_key}_ep_{ep_num:03d}_{today}"
     brand_pill = show["brand_pill"]
     if show_key == "trendy_ai":
         brand_pill = f"Trendy AI  •  Ep. {ep_num}"

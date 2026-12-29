@@ -209,7 +209,18 @@ def build_scene_clip(
 
     if style == "whiteboard":
         board_text = (scene.get("board_text") or narration).strip()
-        render_whiteboard_scene(board_text, brand, duration, wav_path, clip_path, hand_path, diagram_kind=scene.get("diagram"), fps=24)
+        sketch_p = Path(scene["sketch_image"]).expanduser().resolve() if scene.get("sketch_image") else None
+        render_whiteboard_scene(
+            board_text,
+            brand,
+            duration,
+            wav_path,
+            clip_path,
+            hand_path,
+            diagram_kind=scene.get("diagram"),
+            sketch_image=sketch_p,
+            fps=24,
+        )
     elif scene.get("video"):
         video_path = Path(scene["video"]).expanduser().resolve()
         if not video_path.exists():
@@ -291,7 +302,7 @@ def build_reel(config_path: Path, output_path: Path | None = None) -> Path:
         clips = []
         for idx, scene in enumerate(cfg["scenes"], start=1):
             sc = dict(scene)
-            for key in ("image", "video", "audio"):
+            for key in ("image", "video", "audio", "sketch_image"):
                 if sc.get(key):
                     sc[key] = resolve_asset(sc[key])
             clips.append(build_scene_clip(sc, idx, tmp_dir, brand, style, hand_path, tts_engine, voice, rate, edge_rate))
