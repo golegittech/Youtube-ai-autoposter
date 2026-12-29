@@ -209,7 +209,7 @@ def build_scene_clip(
 
     if style == "whiteboard":
         board_text = (scene.get("board_text") or narration).strip()
-        render_whiteboard_scene(board_text, brand, duration, wav_path, clip_path, hand_path, fps=24)
+        render_whiteboard_scene(board_text, brand, duration, wav_path, clip_path, hand_path, diagram_kind=scene.get("diagram"), fps=24)
     elif scene.get("video"):
         video_path = Path(scene["video"]).expanduser().resolve()
         if not video_path.exists():
