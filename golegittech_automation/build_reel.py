@@ -19,6 +19,8 @@ if _PYLIBS.exists():
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
+from whiteboard_renderer import render_whiteboard_scene
+
 
 W, H = 1080, 1920
 
@@ -168,13 +170,16 @@ def build_scene_clip(
     scene: dict,
     idx: int,
     tmp_dir: Path,
+    brand: str,
+    style: str,
+    hand_path: Path,
     tts_engine: str,
     voice: str | None,
     rate: int,
     edge_rate: str,
     fps: int = 30,
 ) -> Path:
-    """Render one scene (video clip or image + clean subtitles + mastered narration) to .mp4."""
+    """Render one scene (whiteboard hand-writing, video clip, or image) to .mp4."""
     narration = scene["narration"].strip()
     caption = (scene.get("caption") or "").strip()
 
@@ -202,7 +207,10 @@ def build_scene_clip(
     if duration <= 0.3:
         raise RuntimeError(f"Scene {idx} audio duration too short ({duration}s).")
 
-    if scene.get("video"):
+    if style == "whiteboard":
+        board_text = (scene.get("board_text") or narration).strip()
+        render_whiteboard_scene(board_text, brand, duration, wav_path, clip_path, hand_path, fps=24)
+    elif scene.get("video"):
         video_path = Path(scene["video"]).expanduser().resolve()
         if not video_path.exists():
             raise FileNotFoundError(f"Scene {idx} video not found: {video_path}")
@@ -256,6 +264,9 @@ def build_reel(config_path: Path, output_path: Path | None = None) -> Path:
     out = output_path or (script_dir / "reels_queue" / f"{cfg['output_name']}.mp4")
     out.parent.mkdir(parents=True, exist_ok=True)
 
+    brand = cfg.get("brand", "GolegitTech  •  AI & Tech")
+    style = cfg.get("style", "standard")
+    hand_path = script_dir / "assets" / "whiteboard_hand.png"
     tts_engine = cfg.get("tts_engine", "edge")
     voice = cfg.get("voice", "en-US-AndrewMultilingualNeural")
     rate = int(cfg.get("rate", 185))
@@ -270,7 +281,7 @@ def build_reel(config_path: Path, output_path: Path | None = None) -> Path:
         return str(cand if cand.exists() else (script_dir / p).resolve())
 
     host_pip_path: Path | None = None
-    if cfg.get("host_pip"):
+    if cfg.get("host_pip") and style != "whiteboard":
         cand_pip = Path(resolve_asset(cfg["host_pip"]))
         if cand_pip.exists():
             host_pip_path = cand_pip
@@ -283,7 +294,7 @@ def build_reel(config_path: Path, output_path: Path | None = None) -> Path:
             for key in ("image", "video", "audio"):
                 if sc.get(key):
                     sc[key] = resolve_asset(sc[key])
-            clips.append(build_scene_clip(sc, idx, tmp_dir, tts_engine, voice, rate, edge_rate))
+            clips.append(build_scene_clip(sc, idx, tmp_dir, brand, style, hand_path, tts_engine, voice, rate, edge_rate))
 
         concat_file = tmp_dir / "concat.txt"
         concat_file.write_text(
@@ -307,7 +318,7 @@ def build_reel(config_path: Path, output_path: Path | None = None) -> Path:
         # Build final filter_complex for optional PiP host + audio mastering
         inputs = ["-i", str(raw_merged)]
         filter_parts = []
-        v_label = "[0:v]"
+        v_label = "0:v"
         a_label = "[0:a]"
         next_idx = 1
 
@@ -317,7 +328,7 @@ def build_reel(config_path: Path, output_path: Path | None = None) -> Path:
             next_idx += 1
             filter_parts.append(
                 f"[{pip_idx}:v]scale=280:210:force_original_aspect_ratio=increase,crop=280:210,fps=30[pip];"
-                f"{v_label}[pip]overlay=W-310:90[vout]"
+                f"[{v_label}][pip]overlay=W-310:90[vout]"
             )
             v_label = "[vout]"
 

@@ -409,14 +409,13 @@ def generate_episode(show_key: str) -> tuple[Path, dict]:
     reel_cfg = {
         "output_name": out_name,
         "brand": brand_pill,
+        "style": "whiteboard",
         "tts_engine": "edge",
         "voice": "en-US-AndrewMultilingualNeural",
         "edge_rate": "+0%",
         "ambient_bed": True,
         "scenes": script["scenes"],
     }
-    if (BASE_DIR / "assets" / "host_pip.mp4").exists():
-        reel_cfg["host_pip"] = "assets/host_pip.mp4"
 
     ep_dir = BASE_DIR / "generated_episodes"
     ep_dir.mkdir(parents=True, exist_ok=True)
