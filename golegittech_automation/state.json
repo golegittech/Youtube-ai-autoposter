@@ -2,11 +2,12 @@
   "episodes": {
     "opportunities": 3,
     "academy": 3,
-    "trendy_ai": 10
+    "trendy_ai": 11
   },
   "used_links": [
     "https://techcrunch.com/2026/12/29/xpeng-ceo-says-humanoid-robots-could-become-more-profitable-than-its-cars/",
     "https://techcrunch.com/2026/12/29/nvidias-ai-empire-a-look-at-its-top-startup-investments/",
-    "https://huggingface.co/blog/LiquidAI/lfm3-dflash2"
+    "https://huggingface.co/blog/LiquidAI/lfm3-dflash2",
+    "https://techcrunch.com/2026/12/29/meta-has-been-selling-a-sunny-story-about-ai-but-in-private-its-chief-ai-officer-painted-a-different-picture/"
   ]
 }
