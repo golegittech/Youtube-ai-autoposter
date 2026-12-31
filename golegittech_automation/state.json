@@ -1,6 +1,6 @@
 {
   "episodes": {
-    "opportunities": 4,
+    "opportunities": 5,
     "academy": 4,
     "trendy_ai": 12
   },
@@ -10,6 +10,7 @@
     "https://huggingface.co/blog/LiquidAI/lfm3-dflash2",
     "https://techcrunch.com/2026/12/29/meta-has-been-selling-a-sunny-story-about-ai-but-in-private-its-chief-ai-officer-painted-a-different-picture/",
     "https://huggingface.co/blog/nvidia/from-prompt-to-action-agentic-control-of-microduck",
-    "https://techcrunch.com/2026/12/30/how-to-turn-off-ai-in-your-google-docs/"
+    "https://techcrunch.com/2026/12/30/how-to-turn-off-ai-in-your-google-docs/",
+    "https://quesma.com/blog/ai-advent-2026/"
   ]
 }
