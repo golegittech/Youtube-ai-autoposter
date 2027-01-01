@@ -2,7 +2,7 @@
   "episodes": {
     "opportunities": 5,
     "academy": 5,
-    "trendy_ai": 12
+    "trendy_ai": 13
   },
   "used_links": [
     "https://techcrunch.com/2026/12/29/xpeng-ceo-says-humanoid-robots-could-become-more-profitable-than-its-cars/",
@@ -11,6 +11,7 @@
     "https://techcrunch.com/2026/12/29/meta-has-been-selling-a-sunny-story-about-ai-but-in-private-its-chief-ai-officer-painted-a-different-picture/",
     "https://huggingface.co/blog/nvidia/from-prompt-to-action-agentic-control-of-microduck",
     "https://techcrunch.com/2026/12/30/how-to-turn-off-ai-in-your-google-docs/",
-    "https://quesma.com/blog/ai-advent-2026/"
+    "https://quesma.com/blog/ai-advent-2026/",
+    "https://techcrunch.com/2026/12/31/ai-is-coming-up-with-math-that-even-experts-find-strange/"
   ]
 }
