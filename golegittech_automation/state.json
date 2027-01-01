@@ -1,6 +1,6 @@
 {
   "episodes": {
-    "opportunities": 5,
+    "opportunities": 6,
     "academy": 5,
     "trendy_ai": 13
   },
@@ -12,6 +12,7 @@
     "https://huggingface.co/blog/nvidia/from-prompt-to-action-agentic-control-of-microduck",
     "https://techcrunch.com/2026/12/30/how-to-turn-off-ai-in-your-google-docs/",
     "https://quesma.com/blog/ai-advent-2026/",
-    "https://techcrunch.com/2026/12/31/ai-is-coming-up-with-math-that-even-experts-find-strange/"
+    "https://techcrunch.com/2026/12/31/ai-is-coming-up-with-math-that-even-experts-find-strange/",
+    "https://tokencap.omidahn.workers.dev/demo"
   ]
 }
