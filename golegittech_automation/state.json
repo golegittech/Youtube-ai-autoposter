@@ -2,7 +2,7 @@
   "episodes": {
     "opportunities": 6,
     "academy": 6,
-    "trendy_ai": 13
+    "trendy_ai": 14
   },
   "used_links": [
     "https://techcrunch.com/2026/12/29/xpeng-ceo-says-humanoid-robots-could-become-more-profitable-than-its-cars/",
@@ -13,6 +13,7 @@
     "https://techcrunch.com/2026/12/30/how-to-turn-off-ai-in-your-google-docs/",
     "https://quesma.com/blog/ai-advent-2026/",
     "https://techcrunch.com/2026/12/31/ai-is-coming-up-with-math-that-even-experts-find-strange/",
-    "https://tokencap.omidahn.workers.dev/demo"
+    "https://tokencap.omidahn.workers.dev/demo",
+    "https://techcrunch.com/2027/01/01/social-medias-next-evolution-user-controlled-algorithms/"
   ]
 }
